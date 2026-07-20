@@ -1,0 +1,47 @@
+export interface Product {
+  id: string;
+  description: string;
+  baseQty: string;
+  weight: string;
+  buyingPrice: string;
+  sellingPrice: string;
+  productCode: string;
+  product_barcode: string | null;
+  department_id: string | null;
+  base_uom_id: string | null;
+  weight_uom_id: string | null;
+  currency_id: string | null;
+  created_at: string;
+  created_by: string | null;
+  updated_at: string;
+  updated_by: string | null;
+  deleted_at: string | null;
+  deleted_by: string | null;
+}
+
+export interface ProductInput {
+  description: string;
+  baseQty: number;
+  weight: number;
+  buyingPrice: number;
+  sellingPrice: number;
+  productCode: string;
+  product_barcode?: string;
+  department_id?: string;
+  base_uom_id?: string;
+  weight_uom_id?: string;
+  currency_id?: string;
+}
+
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+}
