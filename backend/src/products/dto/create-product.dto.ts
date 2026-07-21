@@ -12,6 +12,7 @@ import {
 export class CreateProductDto {
   @ApiProperty({ example: 'Organic almond flour 1kg pack' })
   @IsString()
+  @MaxLength(1000)
   description!: string;
 
   @ApiProperty({ example: 12.5, description: 'DECIMAL(10,3)' })
@@ -38,34 +39,30 @@ export class CreateProductDto {
   @Max(99999999.99)
   sellingPrice!: number;
 
-  @ApiProperty({ example: 'SKU-000123', maxLength: 255 })
-  @IsString()
-  @MaxLength(255)
-  productCode!: string;
+  @ApiProperty({ description: 'Department master-data id' })
+  @IsUUID()
+  department_id!: string;
 
-  @ApiPropertyOptional({ example: '0123456789012' })
+  @ApiProperty({ description: 'Base UOM master-data id' })
+  @IsUUID()
+  base_uom_id!: string;
+
+  @ApiProperty({ description: 'Weight UOM master-data id' })
+  @IsUUID()
+  weight_uom_id!: string;
+
+  @ApiProperty({ description: 'Currency master-data id' })
+  @IsUUID()
+  currency_id!: string;
+
+  // productCode and product_barcode are auto-generated on the server.
+  @ApiPropertyOptional({ readOnly: true, description: 'Auto-generated on create' })
   @IsOptional()
   @IsString()
-  @MaxLength(255)
+  productCode?: string;
+
+  @ApiPropertyOptional({ readOnly: true, description: 'Auto-generated EAN-13 on create' })
+  @IsOptional()
+  @IsString()
   product_barcode?: string;
-
-  @ApiPropertyOptional({ example: null })
-  @IsOptional()
-  @IsUUID()
-  department_id?: string;
-
-  @ApiPropertyOptional({ example: null })
-  @IsOptional()
-  @IsUUID()
-  base_uom_id?: string;
-
-  @ApiPropertyOptional({ example: null })
-  @IsOptional()
-  @IsUUID()
-  weight_uom_id?: string;
-
-  @ApiPropertyOptional({ example: null })
-  @IsOptional()
-  @IsUUID()
-  currency_id?: string;
 }

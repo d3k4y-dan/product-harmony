@@ -25,12 +25,10 @@ export interface ProductInput {
   weight: number;
   buyingPrice: number;
   sellingPrice: number;
-  productCode: string;
-  product_barcode?: string;
-  department_id?: string;
-  base_uom_id?: string;
-  weight_uom_id?: string;
-  currency_id?: string;
+  department_id: string;
+  base_uom_id: string;
+  weight_uom_id: string;
+  currency_id: string;
 }
 
 export interface Paginated<T> {
@@ -44,4 +42,24 @@ export interface AuthUser {
   id: string;
   email: string;
   name: string;
+}
+
+export interface Department {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface Uom {
+  id: string;
+  code: string;
+  name: string;
+  kind: 'base' | 'weight' | 'both';
+}
+
+export interface Currency {
+  id: string;
+  code: string;
+  name: string;
+  symbol: string | null;
 }
