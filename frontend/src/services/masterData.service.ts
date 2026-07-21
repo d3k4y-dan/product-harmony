@@ -1,5 +1,5 @@
 import { api } from './api';
-import type { Currency, Department, Uom } from '../types/product';
+import type { Currency, Department, Role, Uom } from '../types/product';
 
 export const masterDataService = {
   async departments() {
@@ -12,6 +12,10 @@ export const masterDataService = {
   },
   async currencies() {
     const { data } = await api.get<Currency[]>('/master-data/currencies');
+    return data;
+  },
+  async roles() {
+    const { data } = await api.get<Role[]>('/master-data/roles');
     return data;
   },
 };

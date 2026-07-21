@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
 export function LoginPage() {
@@ -85,12 +85,6 @@ export function LoginPage() {
             {loading ? 'Signing in…' : 'Sign in'}
           </button>
 
-          <p className="text-sm text-brown-500 mt-6 text-center">
-            No account?{' '}
-            <Link to="/register" className="text-forest-500 hover:underline">
-              Create one
-            </Link>
-          </p>
         </form>
       </div>
     </div>
