@@ -28,6 +28,20 @@ export function DashboardLayout() {
             >
               Products
             </NavLink>
+            {(user?.role?.code === 'admin' || user?.role?.code === 'manager') && (
+              <NavLink
+                to="/users"
+                className={({ isActive }) =>
+                  `px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'bg-forest-50 text-forest-500'
+                      : 'text-ink-muted hover:text-ink hover:bg-paper-warm'
+                  }`
+                }
+              >
+                Users
+              </NavLink>
+            )}
           </nav>
           <div className="flex items-center gap-3">
             <div className="text-right hidden sm:block">
