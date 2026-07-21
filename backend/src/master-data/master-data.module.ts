@@ -22,11 +22,11 @@ export class MasterDataModule implements OnModuleInit {
 
   async onModuleInit() {
     await this.seed(this.deptRepo, 'code', [
-      { code: 'GRO', name: 'Grocery' },
-      { code: 'BAK', name: 'Bakery' },
-      { code: 'DAI', name: 'Dairy' },
-      { code: 'BEV', name: 'Beverages' },
-      { code: 'HOU', name: 'Household' },
+      { code: 'GRO', name: 'Grocery', location: 'Aisle 1' },
+      { code: 'BAK', name: 'Bakery', location: 'Aisle 2' },
+      { code: 'DAI', name: 'Dairy', location: 'Cold Room' },
+      { code: 'BEV', name: 'Beverages', location: 'Aisle 3' },
+      { code: 'HOU', name: 'Household', location: 'Aisle 4' },
     ]);
     await this.seed(this.uomRepo, 'code', [
       { code: 'PCS', name: 'Pieces', kind: 'base' },
