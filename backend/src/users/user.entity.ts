@@ -2,10 +2,13 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { Exclude } from 'class-transformer';
+import { Role } from '../master-data/role.entity';
 
 @Entity({ name: 'users' })
 export class User {
@@ -21,6 +24,13 @@ export class User {
   @Exclude()
   @Column({ type: 'varchar', length: 255 })
   password!: string;
+
+  @Column({ type: 'uuid', nullable: true })
+  role_id!: string | null;
+
+  @ManyToOne(() => Role, { eager: true, nullable: true })
+  @JoinColumn({ name: 'role_id' })
+  role!: Role | null;
 
   @CreateDateColumn({ type: 'datetime', precision: 6 })
   created_at!: Date;
