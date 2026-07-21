@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Product, ProductInput } from '../types/product';
+import { useMasterData } from '../hooks/useMasterData';
 
 interface Props {
   product: Product | null;
@@ -13,23 +14,28 @@ interface FormState {
   weight: string;
   buyingPrice: string;
   sellingPrice: string;
-  productCode: string;
-  product_barcode: string;
+  department_id: string;
+  base_uom_id: string;
+  weight_uom_id: string;
+  currency_id: string;
 }
 
 const empty: FormState = {
   description: '',
-  baseQty: '0.000',
+  baseQty: '1.000',
   weight: '0.000',
   buyingPrice: '0.00',
   sellingPrice: '0.00',
-  productCode: '',
-  product_barcode: '',
+  department_id: '',
+  base_uom_id: '',
+  weight_uom_id: '',
+  currency_id: '',
 };
 
 const dec = (places: number) => new RegExp(`^\\d+(\\.\\d{1,${places}})?$`);
 
 export function ProductModal({ product, onClose, onSubmit }: Props) {
+  const { departments, baseUoms, weightUoms, currencies, loading: mdLoading } = useMasterData();
   const [form, setForm] = useState<FormState>(empty);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -43,8 +49,10 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
         weight: Number(product.weight).toFixed(3),
         buyingPrice: Number(product.buyingPrice).toFixed(2),
         sellingPrice: Number(product.sellingPrice).toFixed(2),
-        productCode: product.productCode,
-        product_barcode: product.product_barcode ?? '',
+        department_id: product.department_id ?? '',
+        base_uom_id: product.base_uom_id ?? '',
+        weight_uom_id: product.weight_uom_id ?? '',
+        currency_id: product.currency_id ?? '',
       });
     } else {
       setForm(empty);
@@ -59,10 +67,10 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
   const validate = (): boolean => {
     const e: Partial<Record<keyof FormState, string>> = {};
     if (!form.description.trim()) e.description = 'Required';
-    if (!form.productCode.trim()) e.productCode = 'Required';
-    else if (form.productCode.length > 255) e.productCode = 'Max 255 chars';
-    if (form.product_barcode && form.product_barcode.length > 255)
-      e.product_barcode = 'Max 255 chars';
+    if (!form.department_id) e.department_id = 'Required';
+    if (!form.base_uom_id) e.base_uom_id = 'Required';
+    if (!form.weight_uom_id) e.weight_uom_id = 'Required';
+    if (!form.currency_id) e.currency_id = 'Required';
     if (!dec(3).test(form.baseQty)) e.baseQty = 'Up to 3 decimals';
     if (!dec(3).test(form.weight)) e.weight = 'Up to 3 decimals';
     if (!dec(2).test(form.buyingPrice)) e.buyingPrice = 'Up to 2 decimals';
@@ -79,8 +87,10 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
     try {
       await onSubmit({
         description: form.description.trim(),
-        productCode: form.productCode.trim(),
-        product_barcode: form.product_barcode.trim() || undefined,
+        department_id: form.department_id,
+        base_uom_id: form.base_uom_id,
+        weight_uom_id: form.weight_uom_id,
+        currency_id: form.currency_id,
         baseQty: Number(form.baseQty),
         weight: Number(form.weight),
         buyingPrice: Number(form.buyingPrice),
@@ -104,10 +114,10 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
       <form
         onClick={(e) => e.stopPropagation()}
         onSubmit={submit}
-        className="card w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto"
+        className="card w-full max-w-3xl p-6 max-h-[90vh] overflow-y-auto"
       >
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-xl text-ink">{product ? 'Edit product' : 'New product'}</h3>
+          <h3 className="text-xl text-ink">{product ? 'Edit product' : 'Register product'}</h3>
           <button
             type="button"
             className="text-brown-500 hover:text-ink text-xl leading-none"
@@ -124,33 +134,70 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field label="Product code *" error={errors.productCode} full>
-            <input
-              className="input"
-              value={form.productCode}
-              onChange={(e) => set('productCode', e.target.value)}
-              maxLength={255}
-            />
-          </Field>
-          <Field label="Barcode" error={errors.product_barcode} full>
-            <input
-              className="input font-mono"
-              value={form.product_barcode}
-              onChange={(e) => set('product_barcode', e.target.value)}
-              maxLength={255}
-            />
-          </Field>
+        {product && (
+          <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Product code (auto)">
+              <input className="input font-mono bg-paper-warm" value={product.productCode} readOnly />
+            </Field>
+            <Field label="Barcode (EAN-13, auto)">
+              <input
+                className="input font-mono bg-paper-warm"
+                value={product.product_barcode ?? ''}
+                readOnly
+              />
+            </Field>
+          </div>
+        )}
 
-          <Field label="Description *" error={errors.description} full>
+        {!product && (
+          <p className="mb-4 text-xs text-brown-500">
+            Product code and EAN-13 barcode are generated automatically on save.
+          </p>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field label="Product description *" error={errors.description} full>
             <textarea
-              className="input min-h-[80px]"
+              className="input min-h-[72px]"
+              placeholder="e.g. White Sesame seeds"
               value={form.description}
               onChange={(e) => set('description', e.target.value)}
             />
           </Field>
 
-          <Field label="Base qty (3dp)" error={errors.baseQty}>
+          <Field label="Department *" error={errors.department_id}>
+            <select
+              className="input"
+              value={form.department_id}
+              onChange={(e) => set('department_id', e.target.value)}
+              disabled={mdLoading}
+            >
+              <option value="">Select Department</option>
+              {departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.code} — {d.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Base UOM *" error={errors.base_uom_id}>
+            <select
+              className="input"
+              value={form.base_uom_id}
+              onChange={(e) => set('base_uom_id', e.target.value)}
+              disabled={mdLoading}
+            >
+              <option value="">Select UOM</option>
+              {baseUoms.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.code} — {u.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Base quantity *" error={errors.baseQty}>
             <input
               className="input"
               type="number"
@@ -160,7 +207,24 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
               onChange={(e) => set('baseQty', e.target.value)}
             />
           </Field>
-          <Field label="Weight (3dp)" error={errors.weight}>
+
+          <Field label="Weight UOM *" error={errors.weight_uom_id}>
+            <select
+              className="input"
+              value={form.weight_uom_id}
+              onChange={(e) => set('weight_uom_id', e.target.value)}
+              disabled={mdLoading}
+            >
+              <option value="">Select Weight UOM</option>
+              {weightUoms.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.code} — {u.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Weight *" error={errors.weight}>
             <input
               className="input"
               type="number"
@@ -171,7 +235,25 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
             />
           </Field>
 
-          <Field label="Buying price (2dp)" error={errors.buyingPrice}>
+          <Field label="Currency *" error={errors.currency_id}>
+            <select
+              className="input"
+              value={form.currency_id}
+              onChange={(e) => set('currency_id', e.target.value)}
+              disabled={mdLoading}
+            >
+              <option value="">Select Currency</option>
+              {currencies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code} — {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <div className="hidden sm:block" />
+
+          <Field label="Buying price (2dp) *" error={errors.buyingPrice}>
             <input
               className="input"
               type="number"
@@ -181,7 +263,7 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
               onChange={(e) => set('buyingPrice', e.target.value)}
             />
           </Field>
-          <Field label="Selling price (2dp)" error={errors.sellingPrice}>
+          <Field label="Selling price (2dp) *" error={errors.sellingPrice}>
             <input
               className="input"
               type="number"
@@ -197,8 +279,8 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
           <button type="button" className="btn-ghost" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="btn-gold" disabled={submitting}>
-            {submitting ? 'Saving…' : product ? 'Save changes' : 'Create'}
+          <button type="submit" className="btn-gold" disabled={submitting || mdLoading}>
+            {submitting ? 'Saving…' : product ? 'Save changes' : '+ Register product'}
           </button>
         </div>
       </form>
