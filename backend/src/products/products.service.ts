@@ -62,11 +62,17 @@ export class ProductsService {
 
   async update(id: string, dto: UpdateProductDto, userEmail: string) {
     const product = await this.findOne(id);
-    const patch: Partial<Product> = { ...dto, updated_by: userEmail };
-    if (dto.baseQty !== undefined) patch.baseQty = dto.baseQty.toFixed(3);
-    if (dto.weight !== undefined) patch.weight = dto.weight.toFixed(3);
-    if (dto.buyingPrice !== undefined) patch.buyingPrice = dto.buyingPrice.toFixed(2);
-    if (dto.sellingPrice !== undefined) patch.sellingPrice = dto.sellingPrice.toFixed(2);
+    const { baseQty, weight, buyingPrice, sellingPrice, ...rest } = dto;
+    const patch: Partial<Product> = {
+      ...rest,
+      updated_by: userEmail,
+    };
+
+    if (baseQty !== undefined) patch.baseQty = baseQty.toFixed(3);
+    if (weight !== undefined) patch.weight = weight.toFixed(3);
+    if (buyingPrice !== undefined) patch.buyingPrice = buyingPrice.toFixed(2);
+    if (sellingPrice !== undefined) patch.sellingPrice = sellingPrice.toFixed(2);
+
     Object.assign(product, patch);
     return this.repo.save(product);
   }
