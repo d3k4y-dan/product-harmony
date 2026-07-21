@@ -6,9 +6,10 @@ import { User } from './user.entity';
 import { UsersService } from './users.service';
 import { UsersController } from './users.controller';
 import { Role } from '../master-data/role.entity';
+import { MasterDataModule } from '../master-data/master-data.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User, Role])],
+  imports: [TypeOrmModule.forFeature([User, Role]), MasterDataModule],
   providers: [UsersService],
   controllers: [UsersController],
   exports: [UsersService],
