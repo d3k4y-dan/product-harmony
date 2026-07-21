@@ -38,10 +38,27 @@ export interface Paginated<T> {
   limit: number;
 }
 
+export type RoleCode = 'admin' | 'manager' | 'employee';
+
+export interface Role {
+  id: string;
+  code: RoleCode;
+  name: string;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
   name: string;
+  role: Role | null;
+}
+
+export interface UserRow {
+  id: string;
+  email: string;
+  name: string;
+  role: Role | null;
+  created_at: string;
 }
 
 export interface Department {

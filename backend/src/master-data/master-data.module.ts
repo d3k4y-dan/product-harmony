@@ -5,10 +5,11 @@ import { Department } from './department.entity';
 import { Uom } from './uom.entity';
 import { Currency } from './currency.entity';
 import { BarcodeCounter } from './barcode-counter.entity';
+import { Role } from './role.entity';
 import { MasterDataController } from './master-data.controller';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Department, Uom, Currency, BarcodeCounter])],
+  imports: [TypeOrmModule.forFeature([Department, Uom, Currency, BarcodeCounter, Role])],
   controllers: [MasterDataController],
   exports: [TypeOrmModule],
 })
@@ -18,6 +19,7 @@ export class MasterDataModule implements OnModuleInit {
     @InjectRepository(Uom) private readonly uomRepo: Repository<Uom>,
     @InjectRepository(Currency) private readonly curRepo: Repository<Currency>,
     @InjectRepository(BarcodeCounter) private readonly counterRepo: Repository<BarcodeCounter>,
+    @InjectRepository(Role) private readonly roleRepo: Repository<Role>,
   ) {}
 
   async onModuleInit() {
@@ -42,6 +44,11 @@ export class MasterDataModule implements OnModuleInit {
       { code: 'USD', name: 'US Dollar', symbol: '$' },
       { code: 'EUR', name: 'Euro', symbol: '€' },
       { code: 'AED', name: 'UAE Dirham', symbol: 'د.إ' },
+    ]);
+    await this.seed(this.roleRepo, 'code', [
+      { code: 'admin', name: 'Administrator' },
+      { code: 'manager', name: 'Manager' },
+      { code: 'employee', name: 'Employee' },
     ]);
     const existing = await this.counterRepo.findOne({ where: { id: 'default' } });
     if (!existing) {

@@ -12,15 +12,6 @@ export const authService = {
     setToken(data.access_token);
     return data.user;
   },
-  async register(email: string, name: string, password: string) {
-    const { data } = await api.post<AuthResponse>('/auth/register', {
-      email,
-      name,
-      password,
-    });
-    setToken(data.access_token);
-    return data.user;
-  },
   async me() {
     const { data } = await api.get<AuthUser>('/auth/me');
     return data;

@@ -1,7 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsString, MaxLength, MinLength } from 'class-validator';
+import type { RoleCode } from '../../master-data/role.entity';
 
-export class RegisterDto {
+export class CreateUserDto {
   @ApiProperty({ example: 'jane@acme.com' })
   @IsEmail()
   @MaxLength(255)
@@ -18,4 +19,8 @@ export class RegisterDto {
   @MinLength(6)
   @MaxLength(128)
   password!: string;
+
+  @ApiProperty({ enum: ['admin', 'manager', 'employee'] })
+  @IsIn(['admin', 'manager', 'employee'])
+  role!: RoleCode;
 }
