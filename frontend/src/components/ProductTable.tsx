@@ -57,7 +57,8 @@ export function ProductTable({ products, loading, onEdit, onDelete }: Props) {
               products.map((p) => {
                 const baseUom = p.base_uom_id ? uomMap[p.base_uom_id] : '';
                 const weightUom = p.weight_uom_id ? uomMap[p.weight_uom_id] : '';
-                const cur = p.currency_id ? curMap[p.currency_id] : '';
+                const buyCur = p.buying_currency_id ? curMap[p.buying_currency_id] : '';
+                const sellCur = p.selling_currency_id ? curMap[p.selling_currency_id] : '';
                 return (
                   <tr key={p.id} className="hover:bg-paper-soft">
                     <Td>
@@ -90,11 +91,11 @@ export function ProductTable({ products, loading, onEdit, onDelete }: Props) {
                     </Td>
                     <Td align="right" className="text-brown-500">
                       {Number(p.buyingPrice).toFixed(2)}
-                      {cur && <span className="ml-1">{cur}</span>}
+                      {buyCur && <span className="ml-1">{buyCur}</span>}
                     </Td>
                     <Td align="right" className="text-forest-500 font-medium">
                       {Number(p.sellingPrice).toFixed(2)}
-                      {cur && <span className="ml-1">{cur}</span>}
+                      {sellCur && <span className="ml-1">{sellCur}</span>}
                     </Td>
                     <Td align="right">
                       <div className="inline-flex gap-2">

@@ -10,7 +10,8 @@ export interface Product {
   department_id: string | null;
   base_uom_id: string | null;
   weight_uom_id: string | null;
-  currency_id: string | null;
+  buying_currency_id: string | null;
+  selling_currency_id: string | null;
   created_at: string;
   created_by: string | null;
   updated_at: string;
@@ -28,7 +29,8 @@ export interface ProductInput {
   department_id: string;
   base_uom_id: string;
   weight_uom_id: string;
-  currency_id: string;
+  buying_currency_id: string;
+  selling_currency_id: string;
 }
 
 export interface Paginated<T> {
