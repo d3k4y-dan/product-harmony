@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Product, ProductInput } from '../types/product';
 import { useMasterData } from '../hooks/useMasterData';
+import { ProductBarcode } from './ProductBarcode';
 
 interface Props {
   product: Product | null;
@@ -146,6 +147,11 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
                 readOnly
               />
             </Field>
+            {product.product_barcode && (
+              <div className="sm:col-span-2">
+                <BarcodePanel value={product.product_barcode} code={product.productCode} />
+              </div>
+            )}
           </div>
         )}
 
