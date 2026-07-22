@@ -313,3 +313,84 @@ function Field({
     </div>
   );
 }
+
+function BarcodePanel({ value, code }: { value: string; code: string }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  const getSvg = (): SVGSVGElement | null =>
+    wrapRef.current?.querySelector('svg') ?? null;
+
+  const handlePrint = () => {
+    const svg = getSvg();
+    if (!svg) return;
+    const markup = new XMLSerializer().serializeToString(svg);
+    const win = window.open('', '_blank', 'width=480,height=360');
+    if (!win) return;
+    win.document.write(
+      `<html><head><title>Barcode ${code}</title></head><body style="display:flex;align-items:center;justify-content:center;height:100vh;margin:0;font-family:sans-serif;"><div style="text-align:center"><div style="font-size:14px;margin-bottom:8px">${code}</div>${markup}</div><script>window.onload=()=>{window.print();setTimeout(()=>window.close(),300);}</script></body></html>`,
+    );
+    win.document.close();
+  };
+
+  const handleDownloadSvg = () => {
+    const svg = getSvg();
+    if (!svg) return;
+    const markup = new XMLSerializer().serializeToString(svg);
+    const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
+    triggerDownload(URL.createObjectURL(blob), `${value}.svg`);
+  };
+
+  const handleDownloadPng = () => {
+    const svg = getSvg();
+    if (!svg) return;
+    const markup = new XMLSerializer().serializeToString(svg);
+    const img = new Image();
+    const svgBlob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    img.onload = () => {
+      const scale = 3;
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      canvas.toBlob((b) => {
+        if (b) triggerDownload(URL.createObjectURL(b), `${value}.png`);
+      }, 'image/png');
+    };
+    img.src = url;
+  };
+
+  return (
+    <div className="rounded-xl border border-brown-100 bg-paper-soft p-4">
+      <div className="mb-3 text-xs uppercase tracking-wider text-brown-500">Scannable barcode</div>
+      <div ref={wrapRef} className="flex justify-center">
+        <ProductBarcode value={value} height={100} width={2.4} fontSize={16} />
+      </div>
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        <button type="button" className="btn-ghost !py-1 !px-3 text-xs" onClick={handlePrint}>
+          Print
+        </button>
+        <button type="button" className="btn-ghost !py-1 !px-3 text-xs" onClick={handleDownloadSvg}>
+          Download SVG
+        </button>
+        <button type="button" className="btn-gold !py-1 !px-3 text-xs" onClick={handleDownloadPng}>
+          Download PNG
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function triggerDownload(href: string, filename: string) {
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
