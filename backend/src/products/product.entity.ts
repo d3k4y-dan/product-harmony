@@ -44,8 +44,11 @@ export class Product {
   @Column({ name: 'weight_uom_id', type: 'varchar', length: 36, nullable: true })
   weight_uom_id!: string | null;
 
-  @Column({ name: 'currency_id', type: 'varchar', length: 36, nullable: true })
-  currency_id!: string | null;
+  @Column({ name: 'buying_currency_id', type: 'varchar', length: 36, nullable: true })
+  buying_currency_id!: string | null;
+
+  @Column({ name: 'selling_currency_id', type: 'varchar', length: 36, nullable: true })
+  selling_currency_id!: string | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'datetime', precision: 6 })
   created_at!: Date;

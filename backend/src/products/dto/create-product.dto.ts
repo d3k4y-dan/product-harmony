@@ -51,9 +51,13 @@ export class CreateProductDto {
   @IsUUID()
   weight_uom_id!: string;
 
-  @ApiProperty({ description: 'Currency master-data id' })
+  @ApiProperty({ description: 'Buying currency master-data id' })
   @IsUUID()
-  currency_id!: string;
+  buying_currency_id!: string;
+
+  @ApiProperty({ description: 'Selling currency master-data id' })
+  @IsUUID()
+  selling_currency_id!: string;
 
   // productCode and product_barcode are auto-generated on the server.
   @ApiPropertyOptional({ readOnly: true, description: 'Auto-generated on create' })
