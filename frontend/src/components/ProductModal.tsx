@@ -18,7 +18,8 @@ interface FormState {
   department_id: string;
   base_uom_id: string;
   weight_uom_id: string;
-  currency_id: string;
+  buying_currency_id: string;
+  selling_currency_id: string;
 }
 
 const empty: FormState = {
@@ -30,7 +31,8 @@ const empty: FormState = {
   department_id: '',
   base_uom_id: '',
   weight_uom_id: '',
-  currency_id: '',
+  buying_currency_id: '',
+  selling_currency_id: '',
 };
 
 const dec = (places: number) => new RegExp(`^\\d+(\\.\\d{1,${places}})?$`);
@@ -53,7 +55,8 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
         department_id: product.department_id ?? '',
         base_uom_id: product.base_uom_id ?? '',
         weight_uom_id: product.weight_uom_id ?? '',
-        currency_id: product.currency_id ?? '',
+        buying_currency_id: product.buying_currency_id ?? '',
+        selling_currency_id: product.selling_currency_id ?? '',
       });
     } else {
       setForm(empty);
@@ -71,7 +74,8 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
     if (!form.department_id) e.department_id = 'Required';
     if (!form.base_uom_id) e.base_uom_id = 'Required';
     if (!form.weight_uom_id) e.weight_uom_id = 'Required';
-    if (!form.currency_id) e.currency_id = 'Required';
+    if (!form.buying_currency_id) e.buying_currency_id = 'Required';
+    if (!form.selling_currency_id) e.selling_currency_id = 'Required';
     if (!dec(3).test(form.baseQty)) e.baseQty = 'Up to 3 decimals';
     if (!dec(3).test(form.weight)) e.weight = 'Up to 3 decimals';
     if (!dec(2).test(form.buyingPrice)) e.buyingPrice = 'Up to 2 decimals';
@@ -91,7 +95,8 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
         department_id: form.department_id,
         base_uom_id: form.base_uom_id,
         weight_uom_id: form.weight_uom_id,
-        currency_id: form.currency_id,
+        buying_currency_id: form.buying_currency_id,
+        selling_currency_id: form.selling_currency_id,
         baseQty: Number(form.baseQty),
         weight: Number(form.weight),
         buyingPrice: Number(form.buyingPrice),
@@ -161,8 +166,9 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
           </p>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field label="Product description *" error={errors.description} full>
+        <div className="space-y-5">
+          {/* Description — full width */}
+          <Field label="Product description *" error={errors.description}>
             <textarea
               className="input min-h-[72px]"
               placeholder="e.g. White Sesame seeds"
@@ -171,6 +177,7 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
             />
           </Field>
 
+          {/* Department — full width */}
           <Field label="Department *" error={errors.department_id}>
             <select
               className="input"
@@ -187,98 +194,121 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
             </select>
           </Field>
 
-          <Field label="Base UOM *" error={errors.base_uom_id}>
-            <select
-              className="input"
-              value={form.base_uom_id}
-              onChange={(e) => set('base_uom_id', e.target.value)}
-              disabled={mdLoading}
-            >
-              <option value="">Select UOM</option>
-              {baseUoms.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.code} — {u.name}
-                </option>
-              ))}
-            </select>
-          </Field>
+          {/* Base qty + Base UOM */}
+          <PairRow>
+            <Field label="Base quantity *" error={errors.baseQty}>
+              <input
+                className="input"
+                type="number"
+                step="0.001"
+                min="0"
+                value={form.baseQty}
+                onChange={(e) => set('baseQty', e.target.value)}
+              />
+            </Field>
+            <Field label="Base UOM *" error={errors.base_uom_id}>
+              <select
+                className="input"
+                value={form.base_uom_id}
+                onChange={(e) => set('base_uom_id', e.target.value)}
+                disabled={mdLoading}
+              >
+                <option value="">Select UOM</option>
+                {baseUoms.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.code} — {u.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </PairRow>
 
-          <Field label="Base quantity *" error={errors.baseQty}>
-            <input
-              className="input"
-              type="number"
-              step="0.001"
-              min="0"
-              value={form.baseQty}
-              onChange={(e) => set('baseQty', e.target.value)}
-            />
-          </Field>
+          {/* Weight + Weight UOM */}
+          <PairRow>
+            <Field label="Weight *" error={errors.weight}>
+              <input
+                className="input"
+                type="number"
+                step="0.001"
+                min="0"
+                value={form.weight}
+                onChange={(e) => set('weight', e.target.value)}
+              />
+            </Field>
+            <Field label="Weight UOM *" error={errors.weight_uom_id}>
+              <select
+                className="input"
+                value={form.weight_uom_id}
+                onChange={(e) => set('weight_uom_id', e.target.value)}
+                disabled={mdLoading}
+              >
+                <option value="">Select Weight UOM</option>
+                {weightUoms.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.code} — {u.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </PairRow>
 
-          <Field label="Weight UOM *" error={errors.weight_uom_id}>
-            <select
-              className="input"
-              value={form.weight_uom_id}
-              onChange={(e) => set('weight_uom_id', e.target.value)}
-              disabled={mdLoading}
-            >
-              <option value="">Select Weight UOM</option>
-              {weightUoms.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.code} — {u.name}
-                </option>
-              ))}
-            </select>
-          </Field>
+          {/* Buying price + Buying currency */}
+          <PairRow>
+            <Field label="Buying price (2dp) *" error={errors.buyingPrice}>
+              <input
+                className="input"
+                type="number"
+                step="0.01"
+                min="0"
+                value={form.buyingPrice}
+                onChange={(e) => set('buyingPrice', e.target.value)}
+              />
+            </Field>
+            <Field label="Buying currency *" error={errors.buying_currency_id}>
+              <select
+                className="input"
+                value={form.buying_currency_id}
+                onChange={(e) => set('buying_currency_id', e.target.value)}
+                disabled={mdLoading}
+              >
+                <option value="">Select Currency</option>
+                {currencies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code} — {c.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </PairRow>
 
-          <Field label="Weight *" error={errors.weight}>
-            <input
-              className="input"
-              type="number"
-              step="0.001"
-              min="0"
-              value={form.weight}
-              onChange={(e) => set('weight', e.target.value)}
-            />
-          </Field>
-
-          <Field label="Currency *" error={errors.currency_id}>
-            <select
-              className="input"
-              value={form.currency_id}
-              onChange={(e) => set('currency_id', e.target.value)}
-              disabled={mdLoading}
-            >
-              <option value="">Select Currency</option>
-              {currencies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.code} — {c.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-
-          <div className="hidden sm:block" />
-
-          <Field label="Buying price (2dp) *" error={errors.buyingPrice}>
-            <input
-              className="input"
-              type="number"
-              step="0.01"
-              min="0"
-              value={form.buyingPrice}
-              onChange={(e) => set('buyingPrice', e.target.value)}
-            />
-          </Field>
-          <Field label="Selling price (2dp) *" error={errors.sellingPrice}>
-            <input
-              className="input"
-              type="number"
-              step="0.01"
-              min="0"
-              value={form.sellingPrice}
-              onChange={(e) => set('sellingPrice', e.target.value)}
-            />
-          </Field>
+          {/* Selling price + Selling currency */}
+          <PairRow>
+            <Field label="Selling price (2dp) *" error={errors.sellingPrice}>
+              <input
+                className="input"
+                type="number"
+                step="0.01"
+                min="0"
+                value={form.sellingPrice}
+                onChange={(e) => set('sellingPrice', e.target.value)}
+              />
+            </Field>
+            <Field label="Selling currency *" error={errors.selling_currency_id}>
+              <select
+                className="input"
+                value={form.selling_currency_id}
+                onChange={(e) => set('selling_currency_id', e.target.value)}
+                disabled={mdLoading}
+              >
+                <option value="">Select Currency</option>
+                {currencies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code} — {c.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </PairRow>
         </div>
 
         <div className="mt-6 flex justify-end gap-2">
@@ -294,19 +324,21 @@ export function ProductModal({ product, onClose, onSubmit }: Props) {
   );
 }
 
+function PairRow({ children }: { children: React.ReactNode }) {
+  return <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{children}</div>;
+}
+
 function Field({
   label,
   error,
   children,
-  full,
 }: {
   label: string;
   error?: string;
   children: React.ReactNode;
-  full?: boolean;
 }) {
   return (
-    <div className={full ? 'sm:col-span-2' : ''}>
+    <div>
       <label className="label">{label}</label>
       {children}
       {error && <p className="mt-1 text-xs text-brown-500">{error}</p>}
