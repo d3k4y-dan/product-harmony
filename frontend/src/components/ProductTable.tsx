@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Product } from '../types/product';
 import { useMasterData } from '../hooks/useMasterData';
+import { ProductBarcode } from './ProductBarcode';
 
 interface Props {
   products: Product[];
@@ -63,9 +64,18 @@ export function ProductTable({ products, loading, onEdit, onDelete }: Props) {
                       <span className="font-mono text-ink font-medium">{p.productCode}</span>
                     </Td>
                     <Td>
-                      <span className="font-mono text-brown-500">
-                        {p.product_barcode ?? '—'}
-                      </span>
+                      {p.product_barcode ? (
+                        <div className="group relative inline-block">
+                          <span className="font-mono text-brown-500 cursor-help border-b border-dotted border-brown-300">
+                            {p.product_barcode}
+                          </span>
+                          <div className="pointer-events-none absolute left-0 top-full z-20 mt-2 hidden group-hover:block rounded-lg border border-brown-100 bg-white p-2 shadow-lg">
+                            <ProductBarcode value={p.product_barcode} height={50} width={1.5} fontSize={12} />
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="font-mono text-brown-500">—</span>
+                      )}
                     </Td>
                     <Td className="max-w-xs truncate" title={p.description}>
                       {p.description}
