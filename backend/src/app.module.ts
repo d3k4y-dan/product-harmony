@@ -5,6 +5,7 @@ import { ProductsModule } from './products/products.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { MasterDataModule } from './master-data/master-data.module';
+import { BarcodesModule } from './barcodes/barcodes.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { MasterDataModule } from './master-data/master-data.module';
     AuthModule,
     UsersModule,
     MasterDataModule,
+    BarcodesModule,
     ProductsModule,
   ],
 })
