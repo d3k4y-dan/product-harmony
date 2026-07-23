@@ -16,31 +16,11 @@ export function DashboardLayout() {
             <span className="font-serif text-xl text-ink">Product Manager</span>
           </Link>
           <nav className="flex items-center gap-1">
-            <NavLink
-              to="/products"
-              className={({ isActive }) =>
-                `px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-forest-50 text-forest-500'
-                    : 'text-ink-muted hover:text-ink hover:bg-paper-warm'
-                }`
-              }
-            >
-              Products
-            </NavLink>
+            <NavItem to="/products">Products</NavItem>
+            <NavItem to="/stock">Stock</NavItem>
+            <NavItem to="/history">History</NavItem>
             {(user?.role?.code === 'admin' || user?.role?.code === 'manager') && (
-              <NavLink
-                to="/users"
-                className={({ isActive }) =>
-                  `px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-forest-50 text-forest-500'
-                      : 'text-ink-muted hover:text-ink hover:bg-paper-warm'
-                  }`
-                }
-              >
-                Users
-              </NavLink>
+              <NavItem to="/users">Users</NavItem>
             )}
           </nav>
           <div className="flex items-center gap-3">
@@ -64,5 +44,22 @@ export function DashboardLayout() {
         <Outlet />
       </main>
     </div>
+  );
+}
+
+function NavItem({ to, children }: { to: string; children: React.ReactNode }) {
+  return (
+    <NavLink
+      to={to}
+      className={({ isActive }) =>
+        `px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+          isActive
+            ? 'bg-forest-50 text-forest-500'
+            : 'text-ink-muted hover:text-ink hover:bg-paper-warm'
+        }`
+      }
+    >
+      {children}
+    </NavLink>
   );
 }
