@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { MasterDataModule } from './master-data/master-data.module';
 import { BarcodesModule } from './barcodes/barcodes.module';
+import { StockModule } from './stock/stock.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { BarcodesModule } from './barcodes/barcodes.module';
     MasterDataModule,
     BarcodesModule,
     ProductsModule,
+    StockModule,
   ],
 })
 export class AppModule {}

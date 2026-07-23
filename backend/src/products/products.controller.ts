@@ -48,6 +48,13 @@ export class ProductsController {
     return this.service.findOne(id);
   }
 
+  @Get(':id/history')
+  @ApiOperation({ summary: 'Change history for a product' })
+  findHistory(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.service.findHistory(id);
+  }
+
+
   @Post()
   @ApiOkResponse({ type: Product })
   create(@Body() dto: CreateProductDto, @Req() req: AuthedRequest) {
