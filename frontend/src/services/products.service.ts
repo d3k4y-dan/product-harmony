@@ -1,5 +1,6 @@
 import { api } from './api';
 import type { Paginated, Product, ProductInput } from '../types/product';
+import type { ProductHistoryEntry } from '../types/stock';
 
 export const productsService = {
   async list(params: { search?: string; page?: number; limit?: number } = {}) {
@@ -20,6 +21,10 @@ export const productsService = {
   },
   async remove(id: string) {
     const { data } = await api.delete<{ id: string; deleted: boolean }>(`/products/${id}`);
+    return data;
+  },
+  async history(id: string) {
+    const { data } = await api.get<ProductHistoryEntry[]>(`/products/${id}/history`);
     return data;
   },
 };
