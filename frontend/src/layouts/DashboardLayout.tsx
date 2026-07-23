@@ -63,23 +63,3 @@ function NavItem({ to, children }: { to: string; children: React.ReactNode }) {
     </NavLink>
   );
 }
-              <div className="text-xs text-brown-500">{user?.email}</div>
-            </div>
-            <button
-              className="btn-ghost"
-              onClick={() => {
-                logout();
-                navigate('/login');
-              }}
-            >
-              Sign out
-            </button>
-          </div>
-        </div>
-      </header>
-      <main className="mx-auto max-w-7xl px-6 py-8">
-        <Outlet />
-      </main>
-    </div>
-  );
-}
