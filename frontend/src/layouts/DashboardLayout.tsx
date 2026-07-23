@@ -46,3 +46,40 @@ export function DashboardLayout() {
     </div>
   );
 }
+
+function NavItem({ to, children }: { to: string; children: React.ReactNode }) {
+  return (
+    <NavLink
+      to={to}
+      className={({ isActive }) =>
+        `px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+          isActive
+            ? 'bg-forest-50 text-forest-500'
+            : 'text-ink-muted hover:text-ink hover:bg-paper-warm'
+        }`
+      }
+    >
+      {children}
+    </NavLink>
+  );
+}
+              <div className="text-xs text-brown-500">{user?.email}</div>
+            </div>
+            <button
+              className="btn-ghost"
+              onClick={() => {
+                logout();
+                navigate('/login');
+              }}
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-7xl px-6 py-8">
+        <Outlet />
+      </main>
+    </div>
+  );
+}
