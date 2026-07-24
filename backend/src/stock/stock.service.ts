@@ -6,12 +6,15 @@ import { CreateStockDto } from './dto/create-stock.dto';
 import { UpdateStockDto } from './dto/update-stock.dto';
 import { QueryStockDto } from './dto/query-stock.dto';
 import { Product } from '../products/product.entity';
+import { StockDocumentsService } from './stock-documents.service';
+import type { StockDocument } from './stock-document.entity';
 
 @Injectable()
 export class StockService {
   constructor(
     @InjectRepository(Stock) private readonly repo: Repository<Stock>,
     @InjectRepository(Product) private readonly productRepo: Repository<Product>,
+    private readonly documents: StockDocumentsService,
   ) {}
 
   async findAll(q: QueryStockDto) {
@@ -44,7 +47,10 @@ export class StockService {
     return s;
   }
 
-  async create(dto: CreateStockDto, userEmail: string) {
+  async create(
+    dto: CreateStockDto,
+    userEmail: string,
+  ): Promise<{ stock: Stock; po_document: StockDocument }> {
     const product = await this.productRepo.findOne({ where: { id: dto.product_id } });
     if (!product) throw new BadRequestException('Invalid product_id');
 
@@ -64,17 +70,33 @@ export class StockService {
       manufacture_date: dto.manufacture_date ?? null,
       expiry_date: dto.expiry_date ?? null,
       ordered_at: dto.ordered_at ? new Date(dto.ordered_at) : new Date(),
-      status: dto.status ?? 'ordered',
+      // Lifecycle rule: new stock always starts as "ordered". Manual override ignored.
+      status: 'ordered',
       notes: dto.notes ?? null,
       created_by: userEmail,
       updated_by: userEmail,
     });
-    return this.repo.save(entity);
+    const saved = await this.repo.save(entity);
+
+    // Auto-generate the Purchase Order document for the new stock row.
+    const { document } = await this.documents.createForStock(
+      saved.id,
+      'po',
+      { ordered_qty: saved.qty, vendor: saved.vendor_name },
+      userEmail,
+      { skipTransitionCheck: true },
+    );
+
+    return { stock: saved, po_document: document };
   }
 
   async update(id: string, dto: UpdateStockDto, userEmail: string) {
     const s = await this.findOne(id);
-    const { qty, ordered_at, ...rest } = dto;
+    // Status is document-driven — never accept it here even if a client sends it.
+    const { qty, ordered_at, status: _ignored, ...rest } = dto as UpdateStockDto & {
+      status?: unknown;
+    };
+    void _ignored;
     Object.assign(s, rest, { updated_by: userEmail });
     if (qty !== undefined) s.qty = qty.toFixed(3);
     if (ordered_at !== undefined) s.ordered_at = ordered_at ? new Date(ordered_at) : null;
