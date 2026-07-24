@@ -1,11 +1,11 @@
-import { ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { IsIn, IsOptional } from 'class-validator';
+import { ApiPropertyOptional, PartialType, OmitType } from '@nestjs/swagger';
 import { CreateStockDto } from './create-stock.dto';
-import { STOCK_STATUSES, StockStatus } from '../stock.entity';
 
-export class UpdateStockDto extends PartialType(CreateStockDto) {
-  @ApiPropertyOptional({ enum: STOCK_STATUSES })
-  @IsOptional()
-  @IsIn(STOCK_STATUSES)
-  status?: StockStatus;
+/**
+ * Status is intentionally omitted — it is driven only by document generation
+ * (PO, Dispatch, GRN, Putaway, Sales Invoice, Write-Off, Cancellation).
+ */
+export class UpdateStockDto extends PartialType(OmitType(CreateStockDto, ['status'] as const)) {
+  @ApiPropertyOptional({ deprecated: true, description: 'Ignored — status is document-driven.' })
+  status?: never;
 }
