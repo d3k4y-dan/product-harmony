@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { stockService } from '../services/stock.service';
+import { stockDocumentsService } from '../services/stockDocuments.service';
 import { productsService } from '../services/products.service';
 import { useMasterData } from '../hooks/useMasterData';
 import type { Stock, StockInput, StockStatus } from '../types/stock';
 import { STOCK_STATUSES, STOCK_STATUS_LABEL } from '../types/stock';
 import type { Product } from '../types/product';
+import { StockLifecyclePanel, StatusBadge } from '../components/StockLifecyclePanel';
 
 export function StockPage() {
   const { uoms, currencies } = useMasterData();
@@ -15,6 +17,7 @@ export function StockPage() {
   const [statusFilter, setStatusFilter] = useState<'' | StockStatus>('');
   const [productFilter, setProductFilter] = useState<string>('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [lifecycleFor, setLifecycleFor] = useState<Stock | null>(null);
 
   const productMap = useMemo(
     () => Object.fromEntries(products.map((p) => [p.id, p])),
@@ -61,7 +64,8 @@ export function StockPage() {
         <div>
           <h1 className="text-3xl text-ink">Stock</h1>
           <p className="text-sm text-brown-500 mt-1">
-            {items.length} stock {items.length === 1 ? 'order' : 'orders'}
+            {items.length} stock {items.length === 1 ? 'order' : 'orders'} · status is driven by
+            document generation
           </p>
         </div>
         <button className="btn-gold" onClick={() => setModalOpen(true)}>
@@ -177,22 +181,28 @@ export function StockPage() {
                     <Td>{s.manufacture_date ?? '—'}</Td>
                     <Td>{s.expiry_date ?? '—'}</Td>
                     <Td>
-                      <StatusPill value={s.status} onChange={async (v) => {
-                        await stockService.update(s.id, { status: v });
-                        refresh();
-                      }} />
+                      {/* Read-only badge — status advances only via document generation. */}
+                      <StatusBadge value={s.status} />
                     </Td>
                     <Td align="right">
-                      <button
-                        className="btn-danger !py-1 !px-2 text-xs"
-                        onClick={async () => {
-                          if (!confirm('Delete this stock order?')) return;
-                          await stockService.remove(s.id);
-                          refresh();
-                        }}
-                      >
-                        Delete
-                      </button>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          className="btn-ghost !py-1 !px-2 text-xs"
+                          onClick={() => setLifecycleFor(s)}
+                        >
+                          Lifecycle
+                        </button>
+                        <button
+                          className="btn-danger !py-1 !px-2 text-xs"
+                          onClick={async () => {
+                            if (!confirm('Delete this stock order?')) return;
+                            await stockService.remove(s.id);
+                            refresh();
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </Td>
                   </tr>
                 );
@@ -207,44 +217,29 @@ export function StockPage() {
           products={products}
           onClose={() => setModalOpen(false)}
           onSubmit={async (input) => {
-            await stockService.create(input);
+            const { po_document } = await stockService.create(input);
             setModalOpen(false);
+            // Immediately open the auto-generated PO for print/download.
+            stockDocumentsService.openPrint(po_document.id);
             refresh();
           }}
         />
       )}
-    </div>
-  );
-}
 
-function StatusPill({
-  value,
-  onChange,
-}: {
-  value: StockStatus;
-  onChange: (v: StockStatus) => void;
-}) {
-  const tone: Record<StockStatus, string> = {
-    ordered: 'bg-gold-50 text-ink border-gold-200',
-    in_transit: 'bg-paper-warm text-ink border-brown-200',
-    received: 'bg-forest-50 text-forest-500 border-forest-100',
-    in_warehouse: 'bg-forest-50 text-forest-500 border-forest-100',
-    sold_out: 'bg-brown-50 text-brown-600 border-brown-200',
-    expired: 'bg-brown-50 text-brown-600 border-brown-200',
-    cancelled: 'bg-brown-50 text-brown-600 border-brown-200',
-  };
-  return (
-    <select
-      className={`text-xs rounded-full border px-2 py-1 ${tone[value]}`}
-      value={value}
-      onChange={(e) => onChange(e.target.value as StockStatus)}
-    >
-      {STOCK_STATUSES.map((s) => (
-        <option key={s} value={s}>
-          {STOCK_STATUS_LABEL[s]}
-        </option>
-      ))}
-    </select>
+      {lifecycleFor && (
+        <StockLifecyclePanel
+          stock={lifecycleFor}
+          onClose={() => {
+            setLifecycleFor(null);
+            refresh();
+          }}
+          onChanged={(updated) => {
+            setItems((prev) => prev.map((it) => (it.id === updated.id ? updated : it)));
+            setLifecycleFor(updated);
+          }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -264,7 +259,6 @@ function StockModal({ products, onClose, onSubmit }: ModalProps) {
   const [batchNo, setBatchNo] = useState('');
   const [mfg, setMfg] = useState('');
   const [exp, setExp] = useState('');
-  const [status, setStatus] = useState<StockStatus>('ordered');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -293,7 +287,6 @@ function StockModal({ products, onClose, onSubmit }: ModalProps) {
         batch_no: batchNo || undefined,
         manufacture_date: mfg || undefined,
         expiry_date: exp || undefined,
-        status,
         notes: notes || undefined,
       });
     } catch (e2: unknown) {
@@ -333,9 +326,9 @@ function StockModal({ products, onClose, onSubmit }: ModalProps) {
           </div>
         )}
 
-        <div className="rounded-lg border border-brown-100 bg-paper-warm px-3 py-2 text-xs text-brown-500">
-          Vendor module is coming — using placeholder values for now. Buy/sell prices at the moment
-          of ordering are captured automatically from the product.
+        <div className="rounded-lg border border-gold-200 bg-gold-50/50 px-3 py-2 text-xs text-ink">
+          Creating this order will default status to <b>Ordered</b> and auto-generate a Purchase
+          Order document ready to print. Vendor module is coming — placeholder values are fine.
         </div>
 
         <div>
@@ -403,13 +396,9 @@ function StockModal({ products, onClose, onSubmit }: ModalProps) {
 
         <div>
           <label className="label">Status</label>
-          <select className="input" value={status} onChange={(e) => setStatus(e.target.value as StockStatus)}>
-            {STOCK_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {STOCK_STATUS_LABEL[s]}
-              </option>
-            ))}
-          </select>
+          <div className="rounded-lg border border-brown-100 bg-paper-warm px-3 py-2 text-sm text-brown-500">
+            Ordered <span className="text-xs">(set automatically — advances only via generated documents)</span>
+          </div>
         </div>
 
         <div>
@@ -420,7 +409,7 @@ function StockModal({ products, onClose, onSubmit }: ModalProps) {
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn-gold" disabled={submitting}>
-            {submitting ? 'Saving…' : 'Create order'}
+            {submitting ? 'Saving…' : 'Create order & generate PO'}
           </button>
         </div>
       </form>
