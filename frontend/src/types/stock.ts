@@ -52,6 +52,7 @@ export interface Stock {
   updated_by: string | null;
 }
 
+/** Status is intentionally omitted — it's driven by document generation. */
 export interface StockInput {
   product_id: string;
   qty: number;
@@ -62,11 +63,60 @@ export interface StockInput {
   manufacture_date?: string;
   expiry_date?: string;
   ordered_at?: string;
-  status?: StockStatus;
   notes?: string;
 }
 
 export type StockPage = Paginated<Stock>;
+
+export type StockDocType =
+  | 'po'
+  | 'dispatch'
+  | 'grn'
+  | 'putaway'
+  | 'sales_invoice'
+  | 'write_off'
+  | 'cancellation';
+
+export const STOCK_DOC_TYPES: StockDocType[] = [
+  'po',
+  'dispatch',
+  'grn',
+  'putaway',
+  'sales_invoice',
+  'write_off',
+  'cancellation',
+];
+
+export const STOCK_DOC_LABEL: Record<StockDocType, string> = {
+  po: 'Purchase Order',
+  dispatch: 'Dispatch / Shipping',
+  grn: 'Goods Received Note',
+  putaway: 'Putaway & Invoice',
+  sales_invoice: 'Sales Invoice',
+  write_off: 'Write-Off / Expiry',
+  cancellation: 'Cancellation',
+};
+
+/** UI-side mirror of backend `ALLOWED_FROM` for gating stage buttons. */
+export const DOC_ALLOWED_FROM: Record<StockDocType, StockStatus[]> = {
+  po: ['ordered'],
+  dispatch: ['ordered'],
+  grn: ['in_transit'],
+  putaway: ['received'],
+  sales_invoice: ['in_warehouse'],
+  write_off: ['ordered', 'in_transit', 'received', 'in_warehouse'],
+  cancellation: ['ordered', 'in_transit'],
+};
+
+export interface StockDocument {
+  id: string;
+  stock_id: string;
+  doc_type: StockDocType;
+  doc_number: string;
+  payload: Record<string, unknown> | null;
+  generated_at: string;
+  generated_by: string | null;
+}
 
 export interface ProductHistoryEntry {
   id: string;
