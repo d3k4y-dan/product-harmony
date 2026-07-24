@@ -92,11 +92,9 @@ export class StockService {
 
   async update(id: string, dto: UpdateStockDto, userEmail: string) {
     const s = await this.findOne(id);
-    // Status is document-driven — never accept it here even if a client sends it.
-    const { qty, ordered_at, status: _ignored, ...rest } = dto as UpdateStockDto & {
-      status?: unknown;
-    };
-    void _ignored;
+    // Status is document-driven — strip it if a client sends it anyway.
+    const { qty, ordered_at, ...rest } = dto;
+    delete (rest as Record<string, unknown>).status;
     Object.assign(s, rest, { updated_by: userEmail });
     if (qty !== undefined) s.qty = qty.toFixed(3);
     if (ordered_at !== undefined) s.ordered_at = ordered_at ? new Date(ordered_at) : null;
