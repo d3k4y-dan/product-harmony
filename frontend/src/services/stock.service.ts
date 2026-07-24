@@ -1,5 +1,5 @@
 import { api } from './api';
-import type { Stock, StockInput, StockPage, StockStatus } from '../types/stock';
+import type { Stock, StockInput, StockPage, StockStatus, StockDocument } from '../types/stock';
 
 export const stockService = {
   async list(params: {
@@ -13,7 +13,8 @@ export const stockService = {
     return data;
   },
   async create(input: StockInput) {
-    const { data } = await api.post<Stock>('/stock', input);
+    // Backend returns { stock, po_document } so the UI can auto-open the PO.
+    const { data } = await api.post<{ stock: Stock; po_document: StockDocument }>('/stock', input);
     return data;
   },
   async update(id: string, input: Partial<StockInput>) {
