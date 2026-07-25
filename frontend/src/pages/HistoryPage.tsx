@@ -28,11 +28,26 @@ const ID_FIELDS = new Set([
 ]);
 
 export function HistoryPage() {
+  const { departments, uoms, currencies } = useMasterData();
   const [products, setProducts] = useState<Product[]>([]);
   const [selected, setSelected] = useState<string>('');
   const [entries, setEntries] = useState<ProductHistoryEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const labelForId = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const d of departments) map[d.id] = `${d.code} — ${d.name}`;
+    for (const u of uoms) map[u.id] = u.code;
+    for (const c of currencies) map[c.id] = c.code;
+    return map;
+  }, [departments, uoms, currencies]);
+
+  const formatValue = (field: string, value: unknown) => {
+    if (value === null || value === undefined || value === '') return '∅';
+    if (ID_FIELDS.has(field)) return labelForId[String(value)] ?? String(value);
+    return String(value);
+  };
 
   useEffect(() => {
     productsService.list({ limit: 100 }).then((r) => {
