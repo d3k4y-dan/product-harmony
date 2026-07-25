@@ -70,7 +70,6 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-xl text-ink">Stock lifecycle</h3>
-            <p className="text-xs text-brown-500 mt-1 font-mono">{stock.id}</p>
           </div>
           <button className="text-brown-500 hover:text-ink text-xl leading-none" onClick={onClose}>
             ×
