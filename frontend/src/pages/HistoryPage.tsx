@@ -136,11 +136,15 @@ export function HistoryPage() {
                       <ul className="space-y-1">
                         {Object.entries(e.changes).map(([field, diff]) => (
                           <li key={field} className="text-xs">
-                            <span className="font-medium text-ink">{field}:</span>{' '}
-                            <span className="text-brown-500 line-through">
-                              {String(diff.from ?? '∅')}
+                            <span className="font-medium text-ink">
+                              {FIELD_LABELS[field] ?? field}:
                             </span>{' '}
-                            → <span className="text-forest-500">{String(diff.to ?? '∅')}</span>
+                            <span className="text-brown-500 line-through">
+                              {formatValue(field, diff.from)}
+                            </span>{' '}
+                            → <span className="text-forest-500">
+                              {formatValue(field, diff.to)}
+                            </span>
                           </li>
                         ))}
                       </ul>
