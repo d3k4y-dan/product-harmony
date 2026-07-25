@@ -4,8 +4,10 @@ import {
   DOC_ALLOWED_FROM,
   STOCK_DOC_LABEL,
   STOCK_STATUS_LABEL,
+  canRunStage,
 } from '../types/stock';
 import { stockDocumentsService } from '../services/stockDocuments.service';
+import { useAuth } from '../hooks/useAuth';
 
 /** Ordered lifecycle stages shown as a stepper. */
 const STAGE_ORDER: StockDocType[] = ['po', 'dispatch', 'grn', 'putaway', 'sales_invoice'];
@@ -18,6 +20,8 @@ interface Props {
 }
 
 export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
+  const { user } = useAuth();
+  const role = user?.role?.code ?? null;
   const [docs, setDocs] = useState<StockDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeStage, setActiveStage] = useState<StockDocType | null>(null);
@@ -56,7 +60,7 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
   };
 
   const canGenerate = (docType: StockDocType) =>
-    DOC_ALLOWED_FROM[docType].includes(current.status);
+    DOC_ALLOWED_FROM[docType].includes(current.status) && canRunStage(role, docType);
 
   return (
     <div
