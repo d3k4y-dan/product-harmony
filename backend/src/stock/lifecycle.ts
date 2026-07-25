@@ -1,5 +1,30 @@
 import type { StockDocType } from './stock-document.entity';
 import type { StockStatus } from './stock.entity';
+import type { RoleCode } from '../master-data/role.entity';
+
+/**
+ * Roles allowed to generate each document type.
+ * `admin` and `manager` implicitly get access to everything (enforced in the guard).
+ */
+export const STAGE_ROLES: Record<StockDocType, RoleCode[]> = {
+  po: ['employee'],
+  dispatch: ['warehouse'],
+  grn: ['warehouse'],
+  putaway: ['warehouse'],
+  sales_invoice: ['sales'],
+  write_off: [], // admin/manager only
+  cancellation: [], // admin/manager only
+};
+
+/** Roles that can always do anything within stock lifecycle. */
+export const SUPER_ROLES: RoleCode[] = ['admin', 'manager'];
+
+export function canRunStage(role: RoleCode | null | undefined, docType: StockDocType) {
+  if (!role) return false;
+  if (SUPER_ROLES.includes(role)) return true;
+  return STAGE_ROLES[docType].includes(role);
+}
+
 
 /** Which status a stock row moves to after each document is generated. */
 export const DOC_TYPE_TO_STATUS: Record<StockDocType, StockStatus> = {
