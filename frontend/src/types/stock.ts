@@ -1,4 +1,4 @@
-import type { Paginated } from './product';
+import type { Paginated, RoleCode } from './product';
 
 export type StockStatus =
   | 'ordered'
@@ -107,6 +107,28 @@ export const DOC_ALLOWED_FROM: Record<StockDocType, StockStatus[]> = {
   write_off: ['ordered', 'in_transit', 'received', 'in_warehouse'],
   cancellation: ['ordered', 'in_transit'],
 };
+
+/**
+ * Roles allowed to run each stage. admin/manager always allowed (see canRunStage).
+ * Mirrors backend `STAGE_ROLES`.
+ */
+export const STAGE_ROLES: Record<StockDocType, RoleCode[]> = {
+  po: ['employee'],
+  dispatch: ['warehouse'],
+  grn: ['warehouse'],
+  putaway: ['warehouse'],
+  sales_invoice: ['sales'],
+  write_off: [],
+  cancellation: [],
+};
+
+export const STOCK_SUPER_ROLES: RoleCode[] = ['admin', 'manager'];
+
+export function canRunStage(role: RoleCode | null | undefined, docType: StockDocType) {
+  if (!role) return false;
+  if (STOCK_SUPER_ROLES.includes(role)) return true;
+  return STAGE_ROLES[docType].includes(role);
+}
 
 export interface StockDocument {
   id: string;

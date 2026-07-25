@@ -40,7 +40,7 @@ export interface Paginated<T> {
   limit: number;
 }
 
-export type RoleCode = 'admin' | 'manager' | 'employee';
+export type RoleCode = 'admin' | 'manager' | 'warehouse' | 'sales' | 'employee';
 
 export interface Role {
   id: string;

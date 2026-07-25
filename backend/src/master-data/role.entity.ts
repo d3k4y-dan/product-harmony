@@ -1,6 +1,6 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
-export type RoleCode = 'admin' | 'manager' | 'employee';
+export type RoleCode = 'admin' | 'manager' | 'warehouse' | 'sales' | 'employee';
 
 @Entity({ name: 'roles' })
 export class Role {

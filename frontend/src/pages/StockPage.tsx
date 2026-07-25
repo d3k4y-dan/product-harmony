@@ -3,13 +3,21 @@ import { stockService } from '../services/stock.service';
 import { stockDocumentsService } from '../services/stockDocuments.service';
 import { productsService } from '../services/products.service';
 import { useMasterData } from '../hooks/useMasterData';
+import { useAuth } from '../hooks/useAuth';
 import type { Stock, StockInput, StockStatus } from '../types/stock';
 import { STOCK_STATUSES, STOCK_STATUS_LABEL } from '../types/stock';
 import type { Product } from '../types/product';
 import { StockLifecyclePanel, StatusBadge } from '../components/StockLifecyclePanel';
 
+const CREATE_ROLES = ['admin', 'manager', 'employee'];
+const DELETE_ROLES = ['admin', 'manager'];
+
 export function StockPage() {
   const { uoms, currencies } = useMasterData();
+  const { user } = useAuth();
+  const roleCode = user?.role?.code ?? '';
+  const canCreate = CREATE_ROLES.includes(roleCode);
+  const canDelete = DELETE_ROLES.includes(roleCode);
   const [items, setItems] = useState<Stock[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
@@ -68,9 +76,11 @@ export function StockPage() {
             document generation
           </p>
         </div>
-        <button className="btn-gold" onClick={() => setModalOpen(true)}>
-          + New stock order
-        </button>
+        {canCreate && (
+          <button className="btn-gold" onClick={() => setModalOpen(true)}>
+            + New stock order
+          </button>
+        )}
       </div>
 
       <div className="card p-4 flex flex-col sm:flex-row gap-3">
@@ -191,16 +201,18 @@ export function StockPage() {
                         >
                           Lifecycle
                         </button>
-                        <button
-                          className="btn-danger !py-1 !px-2 text-xs"
-                          onClick={async () => {
-                            if (!confirm('Delete this stock order?')) return;
-                            await stockService.remove(s.id);
-                            refresh();
-                          }}
-                        >
-                          Delete
-                        </button>
+                        {canDelete && (
+                          <button
+                            className="btn-danger !py-1 !px-2 text-xs"
+                            onClick={async () => {
+                              if (!confirm('Delete this stock order?')) return;
+                              await stockService.remove(s.id);
+                              refresh();
+                            }}
+                          >
+                            Delete
+                          </button>
+                        )}
                       </div>
                     </Td>
                   </tr>

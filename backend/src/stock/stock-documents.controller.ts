@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Header,
   Param,
@@ -16,12 +17,14 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { StockDocumentsService } from './stock-documents.service';
 import { CreateStockDocumentDto } from './dto/create-stock-document.dto';
 import { renderDocumentHtml } from './document-templates';
+import { canRunStage } from './lifecycle';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Stock } from './stock.entity';
+import type { RoleCode } from '../master-data/role.entity';
 
 interface AuthedRequest {
-  user: { id: string; email: string; name: string };
+  user: { id: string; email: string; name: string; role: RoleCode | null };
 }
 
 @ApiTags('stock-documents')
@@ -47,8 +50,14 @@ export class StockDocumentsController {
     @Body() dto: CreateStockDocumentDto,
     @Req() req: AuthedRequest,
   ) {
+    if (!canRunStage(req.user.role, dto.doc_type)) {
+      throw new ForbiddenException(
+        `Your role (${req.user.role ?? 'none'}) cannot generate this document`,
+      );
+    }
     return this.service.createForStock(id, dto.doc_type, dto.payload, req.user.email);
   }
+
 
   /**
    * Printable HTML view of a document. Public GET so it can be opened in a new tab
