@@ -76,9 +76,11 @@ export function StockPage() {
             document generation
           </p>
         </div>
-        <button className="btn-gold" onClick={() => setModalOpen(true)}>
-          + New stock order
-        </button>
+        {canCreate && (
+          <button className="btn-gold" onClick={() => setModalOpen(true)}>
+            + New stock order
+          </button>
+        )}
       </div>
 
       <div className="card p-4 flex flex-col sm:flex-row gap-3">
