@@ -201,16 +201,18 @@ export function StockPage() {
                         >
                           Lifecycle
                         </button>
-                        <button
-                          className="btn-danger !py-1 !px-2 text-xs"
-                          onClick={async () => {
-                            if (!confirm('Delete this stock order?')) return;
-                            await stockService.remove(s.id);
-                            refresh();
-                          }}
-                        >
-                          Delete
-                        </button>
+                        {canDelete && (
+                          <button
+                            className="btn-danger !py-1 !px-2 text-xs"
+                            onClick={async () => {
+                              if (!confirm('Delete this stock order?')) return;
+                              await stockService.remove(s.id);
+                              refresh();
+                            }}
+                          >
+                            Delete
+                          </button>
+                        )}
                       </div>
                     </Td>
                   </tr>
