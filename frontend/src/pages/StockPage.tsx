@@ -163,7 +163,6 @@ export function StockPage() {
                     </Td>
                     <Td>
                       <div>{s.vendor_name ?? 'Vendor TBD'}</div>
-                      <div className="text-xs text-brown-500 font-mono">{s.vendor_id ?? '—'}</div>
                     </Td>
                     <Td className="font-mono text-xs">{s.batch_no ?? '—'}</Td>
                     <Td align="right">
