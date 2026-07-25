@@ -1,7 +1,31 @@
 import { useEffect, useMemo, useState } from 'react';
 import { productsService } from '../services/products.service';
+import { useMasterData } from '../hooks/useMasterData';
 import type { Product } from '../types/product';
 import type { ProductHistoryEntry } from '../types/stock';
+
+const FIELD_LABELS: Record<string, string> = {
+  description: 'Description',
+  baseQty: 'Base qty',
+  weight: 'Weight',
+  buyingPrice: 'Buying price',
+  sellingPrice: 'Selling price',
+  productCode: 'Product code',
+  product_barcode: 'Barcode',
+  department_id: 'Department',
+  base_uom_id: 'Base UOM',
+  weight_uom_id: 'Weight UOM',
+  buying_currency_id: 'Buying currency',
+  selling_currency_id: 'Selling currency',
+};
+
+const ID_FIELDS = new Set([
+  'department_id',
+  'base_uom_id',
+  'weight_uom_id',
+  'buying_currency_id',
+  'selling_currency_id',
+]);
 
 export function HistoryPage() {
   const [products, setProducts] = useState<Product[]>([]);
