@@ -1,4 +1,5 @@
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
+import { toast, type ToastDetail } from '../lib/toast';
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1',
@@ -21,6 +22,53 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Structured server error: { success:false, error: { code, message, details? } }
+export interface ApiErrorPayload {
+  code: string;
+  message: string;
+  details?: Array<{ field?: string; message: string }>;
+}
+
+export interface ApiError extends AxiosError {
+  userMessage: string;
+  /** True when the response interceptor already alerted the user. */
+  handled?: boolean;
+  apiError?: ApiErrorPayload;
+  fieldErrors: Record<string, string>;
+}
+
+function parseError(err: AxiosError): {
+  message: string;
+  apiError?: ApiErrorPayload;
+  fieldErrors: Record<string, string>;
+} {
+  const data = err.response?.data as
+    | { error?: ApiErrorPayload | string; message?: string | string[] }
+    | undefined;
+  const fieldErrors: Record<string, string> = {};
+  let message = err.message || 'Something went wrong';
+  let apiError: ApiErrorPayload | undefined;
+
+  if (data && typeof data === 'object') {
+    if (data.error && typeof data.error === 'object') {
+      apiError = data.error;
+      message = apiError.message;
+      apiError.details?.forEach((d) => {
+        if (d.field) fieldErrors[d.field] = d.message;
+      });
+    } else if (typeof data.error === 'string') {
+      message = data.error;
+    } else if (Array.isArray(data.message)) {
+      message = data.message.join(', ');
+    } else if (typeof data.message === 'string') {
+      message = data.message;
+    }
+  }
+
+  if (!err.response) message = 'Cannot reach server. Check your connection.';
+  return { message, apiError, fieldErrors };
+}
+
 // Unwrap envelope: { success, data, ... } -> data
 api.interceptors.response.use(
   (res) => {
@@ -29,13 +77,81 @@ api.interceptors.response.use(
     }
     return res;
   },
-  (err) => {
-    if (err.response?.status === 401) {
+  (err: AxiosError) => {
+    const { message, apiError, fieldErrors } = parseError(err);
+    const enriched = err as ApiError;
+    enriched.userMessage = message;
+    enriched.apiError = apiError;
+    enriched.fieldErrors = fieldErrors;
+    enriched.handled = false;
+
+    const status = err.response?.status;
+    const url = (err.config?.url ?? '') as string;
+    const details = apiError?.details?.map((d) => ({
+      field: d.field,
+      message: humaniseDetail(d),
+    }));
+
+    const notify = (msg: string, list?: ToastDetail[]) => {
+      enriched.handled = true;
+      toast('error', msg, list);
+    };
+
+    if (status === 401) {
       setToken(null);
-      if (!window.location.pathname.startsWith('/login')) {
+      // Session handling (refresh / redirect) is owned by the auth layer;
+      // background probes stay silent so the user never sees a stray alert.
+      const isProbe = url.endsWith('/auth/me') || url.endsWith('/auth/refresh');
+      if (!isProbe && !window.location.pathname.startsWith('/login')) {
+        notify('Your session has ended. Please sign in again.');
         window.location.href = '/login';
+      } else {
+        enriched.handled = true;
       }
+    } else if (status === 403) {
+      notify(
+        message && message !== 'Insufficient role'
+          ? message
+          : 'You do not have permission to do this. Ask an admin or manager for access.',
+      );
+    } else if (status === 422) {
+      notify(
+        details?.length
+          ? `Please correct ${details.length} field${details.length > 1 ? 's' : ''} below:`
+          : message || 'Some of the entered values are not valid.',
+        details,
+      );
+    } else if (status === 409) {
+      notify(message || 'That record already exists.');
+    } else if (status === 404) {
+      notify(message || 'That record no longer exists. Refresh the page and try again.');
+    } else if (status && status >= 500) {
+      notify(message || 'The server could not complete the request. Please try again.');
+    } else if (status === 400) {
+      notify(message || 'The request could not be completed. Check the entered values.');
+    } else if (!err.response) {
+      notify('Cannot reach the server. Check your connection and try again.');
     }
-    return Promise.reject(err);
+
+    return Promise.reject(enriched);
   },
 );
+
+/** Rewrite class-validator text into a plain sentence, e.g. "Mobile: must be …". */
+function humaniseDetail(d: { field?: string; message: string }): string {
+  if (!d.field) return d.message;
+  const stripped = d.message.replace(new RegExp(`^${d.field}\\s+`), '');
+  return stripped.charAt(0).toUpperCase() + stripped.slice(1);
+}
+
+/**
+ * Report an API failure exactly once. The response interceptor already alerts
+ * the user for every recognised status, so this only fires for anything it
+ * could not classify — no more double toasts for a single failure.
+ */
+export function notifyApiError(err: unknown, fallback: string) {
+  const e = err as Partial<ApiError> | undefined;
+  if (e && e.handled) return;
+  toast('error', e?.userMessage || fallback);
+}
+

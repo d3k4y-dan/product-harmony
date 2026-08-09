@@ -1,26 +1,20 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { usersService } from '../services/users.service';
-import { masterDataService } from '../services/masterData.service';
-import type { Role, RoleCode, UserRow } from '../types/product';
+import type { UserRow } from '../types/product';
+import { usePermissions } from '../hooks/usePermissions';
 
 export function UsersPage() {
+  const { canManageUsers } = usePermissions();
   const [users, setUsers] = useState<UserRow[]>([]);
-  const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [email, setEmail] = useState('');
-  const [name, setName] = useState('');
-  const [password, setPassword] = useState('');
-  const [role, setRole] = useState<RoleCode>('employee');
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-
   const load = async () => {
+    setLoading(true);
+    setError(null);
     try {
-      const [u, r] = await Promise.all([usersService.list(), masterDataService.roles()]);
-      setUsers(u);
-      setRoles(r);
+      setUsers(await usersService.list());
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load users');
     } finally {
@@ -29,47 +23,54 @@ export function UsersPage() {
   };
 
   useEffect(() => {
-    void load();
-  }, []);
+    if (canManageUsers) void load();
+    else setLoading(false);
+  }, [canManageUsers]);
 
-  const onSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setFormError(null);
-    setSaving(true);
-    try {
-      await usersService.create({ email, name, password, role });
-      setEmail('');
-      setName('');
-      setPassword('');
-      setRole('employee');
-      await load();
-    } catch (err: unknown) {
-      const msg =
-        err && typeof err === 'object' && 'response' in err
-          ? ((err as { response?: { data?: { message?: string } } }).response?.data?.message ??
-            'Could not create user')
-          : 'Could not create user';
-      setFormError(typeof msg === 'string' ? msg : 'Could not create user');
-    } finally {
-      setSaving(false);
-    }
-  };
+  if (!canManageUsers) {
+    return (
+      <div className="card p-8 text-center">
+        <h1 className="font-serif text-2xl text-ink">Access denied</h1>
+        <p className="mt-2 text-sm text-brown-500">
+          You need an admin or manager role to manage users.
+        </p>
+      </div>
+    );
+  }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
-      <section>
-        <div className="flex items-center justify-between mb-4">
-          <h1 className="font-serif text-2xl text-ink">Users</h1>
-          <span className="text-sm text-brown-500">{users.length} total</span>
-        </div>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-serif text-2xl text-ink">Users &amp; roles</h1>
+        <span className="text-sm text-brown-500">{users.length} accounts</span>
+      </div>
 
-        {loading ? (
-          <div className="card p-8 text-sm text-brown-500">Loading…</div>
-        ) : error ? (
-          <div className="card p-6 text-sm text-brown-600">{error}</div>
-        ) : (
-          <div className="card overflow-hidden">
-            <table className="w-full text-sm">
+      <div
+        role="note"
+        className="card border border-gold-400/40 bg-paper-warm p-4 text-sm text-ink-muted"
+      >
+        <strong className="text-ink">Accounts are created from Employees.</strong> Every login is
+        issued together with its HR profile, so new users cannot be added here — that would create
+        a login with no employee record. Use{' '}
+        <Link to="/employees" className="underline text-forest-500">
+          Employees → New employee
+        </Link>{' '}
+        to add someone, and open their record there to change role or password.
+      </div>
+
+      {loading ? (
+        <div className="card p-8 text-sm text-brown-500">Loading…</div>
+      ) : error ? (
+        <div className="card p-6 text-sm text-brown-600">
+          {error}{' '}
+          <button className="underline" onClick={() => void load()}>
+            Retry
+          </button>
+        </div>
+      ) : (
+        <div className="card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[560px]">
               <thead className="bg-paper-warm text-left text-xs uppercase tracking-wide text-brown-500">
                 <tr>
                   <th className="px-4 py-3">Name</th>
@@ -92,7 +93,7 @@ export function UsersPage() {
                         <span className="text-xs text-brown-500">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-ink-muted">
+                    <td className="px-4 py-3 text-ink-muted whitespace-nowrap">
                       {new Date(u.created_at).toLocaleDateString()}
                     </td>
                   </tr>
@@ -107,75 +108,8 @@ export function UsersPage() {
               </tbody>
             </table>
           </div>
-        )}
-      </section>
-
-      <aside>
-        <form onSubmit={onSubmit} className="card p-6 sticky top-6">
-          <h2 className="font-serif text-xl text-ink">Create user</h2>
-          <p className="mt-1 text-sm text-brown-500">Add a teammate and assign a role.</p>
-
-          {formError && (
-            <div className="mt-4 rounded-lg border border-brown-200 bg-brown-50 px-3 py-2 text-sm text-brown-600">
-              {formError}
-            </div>
-          )}
-
-          <div className="mt-4 space-y-4">
-            <div>
-              <label className="label">Full name</label>
-              <input
-                className="input"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                maxLength={255}
-              />
-            </div>
-            <div>
-              <label className="label">Email</label>
-              <input
-                className="input"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                maxLength={255}
-              />
-            </div>
-            <div>
-              <label className="label">Password</label>
-              <input
-                className="input"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={6}
-                maxLength={128}
-              />
-            </div>
-            <div>
-              <label className="label">Role</label>
-              <select
-                className="input"
-                value={role}
-                onChange={(e) => setRole(e.target.value as RoleCode)}
-              >
-                {roles.map((r) => (
-                  <option key={r.id} value={r.code}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <button type="submit" className="btn-forest w-full mt-6" disabled={saving}>
-            {saving ? 'Creating…' : 'Create user'}
-          </button>
-        </form>
-      </aside>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import {
   Column,
+  JoinColumn,
+  ManyToOne,
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
@@ -7,22 +9,37 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Currency } from '../master-data/currency.entity';
 
 export type StockDocType =
+  | 'inquiry'
+  | 'quotation'
   | 'po'
+  | 'vendor_invoice'
+  | 'payment'
+  | 'shipping'
+  | 'customs_clearance'
   | 'dispatch'
   | 'grn'
   | 'putaway'
   | 'sales_invoice'
+  | 'payment_receipt'
   | 'write_off'
   | 'cancellation';
 
 export const STOCK_DOC_TYPES: StockDocType[] = [
+  'inquiry',
+  'quotation',
   'po',
+  'vendor_invoice',
+  'payment',
+  'shipping',
+  'customs_clearance',
   'dispatch',
   'grn',
   'putaway',
   'sales_invoice',
+  'payment_receipt',
   'write_off',
   'cancellation',
 ];
@@ -45,6 +62,19 @@ export class StockDocument {
 
   @Column({ type: 'json', nullable: true })
   payload!: Record<string, unknown> | null;
+
+  /** Financial total captured at this stage (quotation, invoice, payment, …). */
+  @Column({ name: 'total_amount', type: 'decimal', precision: 14, scale: 2, nullable: true })
+  total_amount!: string | null;
+
+  /** Currency master-data id for `total_amount` — mandatory whenever an amount is set. */
+  @Column({ name: 'currency_id', type: 'varchar', length: 36, nullable: true })
+  currency_id!: string | null;
+
+  @ManyToOne(() => Currency, { nullable: true, eager: true })
+  @JoinColumn({ name: 'currency_id' })
+  currency?: Currency | null;
+
 
   @CreateDateColumn({ name: 'generated_at', type: 'datetime', precision: 6 })
   generated_at!: Date;
