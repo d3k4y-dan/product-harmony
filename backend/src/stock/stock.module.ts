@@ -14,16 +14,20 @@ import { StockHistoryController } from './stock-history.controller';
 import { StockAttachment } from './stock-attachment.entity';
 import { StockAttachmentsService } from './stock-attachments.service';
 import { StockAttachmentsController } from './stock-attachments.controller';
+import { StockStageAudit } from './stage-audit.entity';
+import { StageAuditService } from './stage-audit.service';
+import { StageAuditController } from './stage-audit.controller';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Stock, Product, Vendor, StockDocument, StockHistory, StockAttachment])],
-  providers: [StockService, StockDocumentsService, StockHistoryService, StockAttachmentsService],
+  imports: [TypeOrmModule.forFeature([Stock, Product, Vendor, StockDocument, StockHistory, StockAttachment, StockStageAudit])],
+  providers: [StockService, StockDocumentsService, StockHistoryService, StockAttachmentsService, StageAuditService],
   controllers: [
     StockController,
     StockDocumentsController,
     StockHistoryController,
     StockAttachmentsController,
+    StageAuditController,
   ],
-  exports: [StockDocumentsService, StockHistoryService, StockAttachmentsService],
+  exports: [StockDocumentsService, StockHistoryService, StockAttachmentsService, StageAuditService],
 })
 export class StockModule {}
