@@ -283,8 +283,11 @@ export function DashboardPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartCard title="Revenue trend" subtitle="Billed vs collected per month">
           <LineChart
-            data={data.sales.monthly.map((m) => ({ label: m.label, value: m.revenue }))}
-            valuePrefix=""
+            labels={data.sales.monthly.map((m) => m.label)}
+            series={[
+              { name: 'Billed', color: CHART_COLORS[0], points: data.sales.monthly.map((m) => m.revenue) },
+              { name: 'Collected', color: CHART_COLORS[1], points: data.sales.monthly.map((m) => m.collected) },
+            ]}
           />
         </ChartCard>
 

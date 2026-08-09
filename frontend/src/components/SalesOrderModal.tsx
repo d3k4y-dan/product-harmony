@@ -73,7 +73,7 @@ export function SalesOrderModal({
     const p = productMap.get(productId);
     setLine(key, {
       product_id: productId,
-      unit_price: p ? Number(p.selling_price ?? 0) : 0,
+      unit_price: p ? Number(p.sellingPrice ?? 0) : 0,
     });
   };
 
@@ -212,7 +212,6 @@ export function SalesOrderModal({
             </div>
             <div className="space-y-2">
               {lines.map((l) => {
-                const p = productMap.get(l.product_id);
                 const lineTotal = Math.max(
                   Number(l.qty || 0) * Number(l.unit_price || 0) - Number(l.discount_amount || 0),
                   0,
@@ -227,9 +226,9 @@ export function SalesOrderModal({
                       <Combobox
                         options={products.map((pr) => ({
                           value: pr.id,
-                          label: pr.description ?? pr.product_code ?? pr.id,
-                          hint: pr.product_code ?? undefined,
-                          keywords: `${pr.product_code ?? ''} ${pr.product_barcode ?? ''}`,
+                          label: pr.description ?? pr.productCode ?? pr.id,
+                          hint: pr.productCode ?? undefined,
+                          keywords: `${pr.productCode ?? ''} ${pr.product_barcode ?? ''}`,
                         }))}
                         value={l.product_id}
                         onChange={(v) => pickProduct(l.key, v)}
@@ -237,7 +236,7 @@ export function SalesOrderModal({
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="label">Qty{p?.base_uom?.code ? ` (${p.base_uom.code})` : ''}</label>
+                      <label className="label">Qty</label>
                       <input
                         type="number"
                         min={0}
