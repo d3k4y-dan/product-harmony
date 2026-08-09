@@ -7,6 +7,7 @@ import { UsersPage } from './pages/UsersPage';
 import { StockPage } from './pages/StockPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { VendorsPage } from './pages/VendorsPage';
+import { SalesPage } from './pages/SalesPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { EmployeesPage } from './pages/EmployeesPage';
 import { AttendancePage } from './pages/AttendancePage';
@@ -31,6 +32,7 @@ export const router = createBrowserRouter([
       { path: 'products', element: <ProductsPage /> },
       { path: 'stock', element: <StockPage /> },
       { path: 'vendors', element: <VendorsPage /> },
+      { path: 'sales', element: <SalesPage /> },
       { path: 'customers', element: <CustomersPage /> },
       { path: 'history', element: <HistoryPage /> },
       { path: 'my-attendance', element: <SelfAttendancePage /> },

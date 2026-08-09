@@ -25,6 +25,8 @@ export function usePermissions() {
     canDeleteVendors: has('admin', 'manager'),
     canWriteCustomers: has('admin', 'manager', 'sales'),
     canDeleteCustomers: has('admin', 'manager'),
+    canWriteSales: has('admin', 'manager', 'sales'),
+    canDeleteSales: has('admin', 'manager'),
     canManageUsers: has('admin', 'manager'),
   };
 }
