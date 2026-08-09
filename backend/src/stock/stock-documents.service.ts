@@ -13,6 +13,8 @@ import {
   STAGE_REQUIRED_FIELDS,
 } from './lifecycle';
 import { StockHistoryService } from './stock-history.service';
+import { StageAuditService } from './stage-audit.service';
+import type { RoleCode } from '../master-data/role.entity';
 
 @Injectable()
 export class StockDocumentsService {
@@ -21,6 +23,7 @@ export class StockDocumentsService {
     @InjectRepository(Stock) private readonly stockRepo: Repository<Stock>,
     private readonly dataSource: DataSource,
     private readonly history: StockHistoryService,
+    private readonly audit: StageAuditService,
   ) {}
 
   /**
@@ -117,6 +120,7 @@ export class StockDocumentsService {
       skipTransitionCheck?: boolean;
       total_amount?: number;
       currency_code?: string;
+      actor_role?: RoleCode | null;
     } = {},
   ): Promise<{ document: StockDocument; stock: Stock }> {
     return this.dataSource.transaction(async (mgr) => {
@@ -285,6 +289,26 @@ export class StockDocumentsService {
         mgr,
       );
 
+
+      // Immutable stage audit entry — records the actor, their role and the
+      // exact reference data submitted for this stage.
+      await this.audit.log(
+        {
+          stock_id: stockId,
+          document_id: saved.id,
+          doc_type: docType,
+          doc_number,
+          result: 'success',
+          status_from: statusFrom,
+          status_to: statusTo,
+          payload: (payload ?? null) as Record<string, unknown> | null,
+          total_amount: saved.total_amount,
+          currency_code: currency?.code ?? null,
+          actor_email: userEmail,
+          actor_role: opts.actor_role ?? null,
+        },
+        mgr,
+      );
 
       return { document: this.toDto(saved) as unknown as StockDocument, stock };
     });

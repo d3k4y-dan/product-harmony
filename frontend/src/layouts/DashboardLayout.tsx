@@ -54,6 +54,7 @@ export function DashboardLayout() {
       items: [
         { to: '/vendors', label: 'Vendors', icon: IconTruck },
         { to: '/customers', label: 'Customers', icon: IconUsers },
+        { to: '/sales', label: 'Sales', icon: IconWallet },
       ],
     },
     {

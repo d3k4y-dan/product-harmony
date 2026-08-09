@@ -17,6 +17,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { StockDocumentsService } from './stock-documents.service';
+import { StageAuditService } from './stage-audit.service';
 import { StockService } from './stock.service';
 import { CreateStockDocumentDto } from './dto/create-stock-document.dto';
 import { renderDocumentHtml } from './document-templates';
@@ -33,6 +34,7 @@ export class StockDocumentsController {
   constructor(
     private readonly service: StockDocumentsService,
     private readonly stockService: StockService,
+    private readonly audit: StageAuditService,
   ) {}
 
   @ApiBearerAuth()
@@ -46,21 +48,45 @@ export class StockDocumentsController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('admin', 'manager', 'warehouse', 'sales', 'employee')
   @Post(':id/documents')
-  create(
+  async create(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: CreateStockDocumentDto,
     @Req() req: AuthedRequest,
   ) {
+    // Every attempt is audited — refusals included, so permission probing is visible.
     if (!canRunStage(req.user.role, dto.doc_type)) {
-      throw new ForbiddenException(
-        `Your role (${req.user.role ?? 'none'}) cannot generate this document`,
-      );
+      const message = `Your role (${req.user.role ?? 'none'}) cannot generate this document`;
+      await this.audit.log({
+        stock_id: id,
+        doc_type: dto.doc_type,
+        result: 'denied',
+        reason: message,
+        payload: dto.payload ?? null,
+        actor_email: req.user.email,
+        actor_role: req.user.role,
+      });
+      throw new ForbiddenException(message);
     }
-    return this.service.createForStock(id, dto.doc_type, dto.payload, req.user.email, {
-      total_amount: dto.total_amount,
-      currency_code: dto.currency_code,
-    });
-
+    try {
+      return await this.service.createForStock(id, dto.doc_type, dto.payload, req.user.email, {
+        total_amount: dto.total_amount,
+        currency_code: dto.currency_code,
+        actor_role: req.user.role,
+      });
+    } catch (err) {
+      await this.audit.log({
+        stock_id: id,
+        doc_type: dto.doc_type,
+        result: 'failed',
+        reason: err instanceof Error ? err.message : 'Stage rejected',
+        payload: dto.payload ?? null,
+        total_amount: dto.total_amount !== undefined ? dto.total_amount.toFixed(2) : null,
+        currency_code: dto.currency_code ?? null,
+        actor_email: req.user.email,
+        actor_role: req.user.role,
+      });
+      throw err;
+    }
   }
 
 

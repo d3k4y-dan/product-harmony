@@ -7,6 +7,8 @@ import { StockHistory } from '../stock/stock-history.entity';
 import { Product } from '../products/product.entity';
 import { Vendor } from '../vendors/vendor.entity';
 import { User } from '../users/user.entity';
+import { SalesOrder } from '../sales/sales-order.entity';
+import { Customer } from '../customers/customer.entity';
 
 /** Stages where the goods are still owned / in the pipeline (not closed out). */
 const OPEN_STATUSES = new Set([
@@ -51,13 +53,15 @@ export class DashboardService {
     @InjectRepository(Product) private readonly productRepo: Repository<Product>,
     @InjectRepository(Vendor) private readonly vendorRepo: Repository<Vendor>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
+    @InjectRepository(SalesOrder) private readonly salesRepo: Repository<SalesOrder>,
+    @InjectRepository(Customer) private readonly customerRepo: Repository<Customer>,
   ) {}
 
   async overview(days = 30) {
     const now = new Date();
     const since = new Date(now.getTime() - days * MS_DAY);
 
-    const [stocks, docs, history, products, vendors, users] = await Promise.all([
+    const [stocks, docs, history, products, vendors, users, salesOrders, customers] = await Promise.all([
       this.stockRepo.find({
         where: { deleted_at: IsNull() },
         relations: ['product', 'vendor', 'buying_currency_snapshot', 'qty_uom'],
@@ -67,6 +71,11 @@ export class DashboardService {
       this.productRepo.find({ where: { deleted_at: IsNull() }, relations: ['department'] }),
       this.vendorRepo.find(),
       this.userRepo.find(),
+      this.salesRepo.find({
+        where: { deleted_at: IsNull() },
+        relations: ['customer', 'currency', 'items'],
+      }),
+      this.customerRepo.find(),
     ]);
 
     const cur = (s: Stock) => s.buying_currency_snapshot?.code ?? '—';
@@ -431,6 +440,192 @@ export class DashboardService {
       }))
       .sort((a, b) => b.avg_days - a.avg_days);
 
+
+    // ---------------- Sales analytics ----------------
+    const OPEN_SALES = new Set(['draft', 'confirmed', 'delivered', 'invoiced']);
+    const salesCur = (o: SalesOrder) => o.currency?.code ?? 'SAR';
+    const salesInPeriod = salesOrders.filter((o) => new Date(o.created_at) >= since);
+    const billable = salesOrders.filter((o) => o.status !== 'cancelled' && o.status !== 'draft');
+
+    const salesValueByCurrency = new Map<
+      string,
+      { revenue: number; collected: number; outstanding: number; orders: number }
+    >();
+    for (const o of billable) {
+      const e =
+        salesValueByCurrency.get(salesCur(o)) ??
+        { revenue: 0, collected: 0, outstanding: 0, orders: 0 };
+      e.revenue += Number(o.total_amount);
+      e.collected += Number(o.amount_paid);
+      e.outstanding += Math.max(Number(o.total_amount) - Number(o.amount_paid), 0);
+      e.orders += 1;
+      salesValueByCurrency.set(salesCur(o), e);
+    }
+
+    // Estimated gross profit from the item cost snapshots.
+    let grossMargin = 0;
+    for (const o of billable) {
+      for (const i of o.items ?? []) {
+        grossMargin += Number(i.line_total) - Number(i.qty) * Number(i.unit_cost_snapshot);
+      }
+    }
+
+    const salesStatusCounts = new Map<string, number>();
+    for (const o of salesOrders)
+      salesStatusCounts.set(o.status, (salesStatusCounts.get(o.status) ?? 0) + 1);
+
+    // Monthly revenue for the same 12-month window as procurement.
+    const salesMonthly = new Map<string, { orders: number; revenue: number; collected: number }>();
+    for (const k of months) salesMonthly.set(k, { orders: 0, revenue: 0, collected: 0 });
+    for (const o of billable) {
+      const e = salesMonthly.get(monthKey(new Date(o.order_date ?? o.created_at)));
+      if (!e) continue;
+      e.orders += 1;
+      e.revenue += Number(o.total_amount);
+      e.collected += Number(o.amount_paid);
+    }
+    const sales_monthly = months.map((k) => ({
+      month: k,
+      label: monthLabel(k),
+      orders: salesMonthly.get(k)!.orders,
+      revenue: round2(salesMonthly.get(k)!.revenue),
+      collected: round2(salesMonthly.get(k)!.collected),
+    }));
+
+    // Daily revenue over the rolling window.
+    const salesDaily = new Map<string, { orders: number; revenue: number }>();
+    for (const k of dayKeys) salesDaily.set(k, { orders: 0, revenue: 0 });
+    for (const o of billable) {
+      const e = salesDaily.get(dayKey(new Date(o.order_date ?? o.created_at)));
+      if (!e) continue;
+      e.orders += 1;
+      e.revenue += Number(o.total_amount);
+    }
+    const sales_daily = dayKeys.map((k) => ({
+      date: k,
+      label: k.slice(5),
+      orders: salesDaily.get(k)!.orders,
+      revenue: round2(salesDaily.get(k)!.revenue),
+    }));
+
+    // Top customers by billed revenue.
+    const custMap = new Map<
+      string,
+      {
+        customer_id: string;
+        customer_code: string | null;
+        customer_name: string;
+        orders: number;
+        revenue: number;
+        collected: number;
+        outstanding: number;
+        currency_code: string;
+        last_order_at: string | null;
+      }
+    >();
+    for (const o of billable) {
+      const key = o.customer_id;
+      const e =
+        custMap.get(key) ?? {
+          customer_id: key,
+          customer_code: o.customer?.code ?? null,
+          customer_name: o.customer?.legal_name ?? 'Unknown',
+          orders: 0,
+          revenue: 0,
+          collected: 0,
+          outstanding: 0,
+          currency_code: salesCur(o),
+          last_order_at: null,
+        };
+      e.orders += 1;
+      e.revenue += Number(o.total_amount);
+      e.collected += Number(o.amount_paid);
+      e.outstanding += Math.max(Number(o.total_amount) - Number(o.amount_paid), 0);
+      const at = new Date(o.order_date ?? o.created_at).toISOString();
+      if (!e.last_order_at || at > e.last_order_at) e.last_order_at = at;
+      custMap.set(key, e);
+    }
+    const top_customers = [...custMap.values()]
+      .map((e) => ({
+        ...e,
+        revenue: round2(e.revenue),
+        collected: round2(e.collected),
+        outstanding: round2(e.outstanding),
+      }))
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 10);
+
+    // Best sellers by sold quantity / revenue.
+    const soldMap = new Map<
+      string,
+      { product_id: string; product_code: string | null; description: string | null; qty: number; revenue: number; margin: number; orders: number }
+    >();
+    for (const o of billable) {
+      for (const i of o.items ?? []) {
+        const e =
+          soldMap.get(i.product_id) ?? {
+            product_id: i.product_id,
+            product_code: i.product_code_snapshot,
+            description: i.description_snapshot,
+            qty: 0,
+            revenue: 0,
+            margin: 0,
+            orders: 0,
+          };
+        e.qty += Number(i.qty);
+        e.revenue += Number(i.line_total);
+        e.margin += Number(i.line_total) - Number(i.qty) * Number(i.unit_cost_snapshot);
+        e.orders += 1;
+        soldMap.set(i.product_id, e);
+      }
+    }
+    const best_sellers = [...soldMap.values()]
+      .map((e) => ({ ...e, qty: round2(e.qty), revenue: round2(e.revenue), margin: round2(e.margin) }))
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 10);
+
+    const recent_sales_orders = [...salesOrders]
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 10)
+      .map((o) => ({
+        id: o.id,
+        order_no: o.order_no,
+        customer_name: o.customer?.legal_name ?? '—',
+        status: o.status,
+        order_date: o.order_date,
+        total_amount: round2(Number(o.total_amount)),
+        outstanding: round2(Math.max(Number(o.total_amount) - Number(o.amount_paid), 0)),
+        currency_code: salesCur(o),
+      }));
+
+    const revenueTotal = billable.reduce((s, o) => s + Number(o.total_amount), 0);
+    const sales = {
+      kpis: {
+        orders_total: salesOrders.length,
+        orders_period: salesInPeriod.length,
+        orders_open: salesOrders.filter((o) => OPEN_SALES.has(o.status)).length,
+        orders_cancelled: salesOrders.filter((o) => o.status === 'cancelled').length,
+        customers_total: customers.length,
+        customers_active: customers.filter((c) => c.status === 'active').length,
+        customers_buying: custMap.size,
+        avg_order_value: billable.length ? round2(revenueTotal / billable.length) : 0,
+        gross_margin: round2(grossMargin),
+        revenue_by_currency: [...salesValueByCurrency.entries()].map(([currency_code, v]) => ({
+          currency_code,
+          revenue: round2(v.revenue),
+          collected: round2(v.collected),
+          outstanding: round2(v.outstanding),
+          orders: v.orders,
+        })),
+      },
+      status_breakdown: [...salesStatusCounts.entries()].map(([status, count]) => ({ status, count })),
+      monthly: sales_monthly,
+      daily: sales_daily,
+      top_customers,
+      best_sellers,
+      recent_orders: recent_sales_orders,
+    };
+
     return {
       generated_at: now.toISOString(),
       period_days: days,
@@ -447,6 +642,7 @@ export class DashboardService {
       stock_ageing,
       products_by_department,
       stage_durations,
+      sales,
     };
   }
 }

@@ -1,0 +1,282 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, In, IsNull, Repository } from 'typeorm';
+import { SalesOrder, SALES_ALLOWED_FROM, SalesOrderStatus } from './sales-order.entity';
+import { SalesOrderItem } from './sales-order-item.entity';
+import { Customer } from '../customers/customer.entity';
+import { Product } from '../products/product.entity';
+import { Currency } from '../master-data/currency.entity';
+import { CreateSalesOrderDto, SalesOrderItemDto } from './dto/create-sales-order.dto';
+import { ChangeSalesStatusDto, UpdateSalesOrderDto } from './dto/update-sales-order.dto';
+
+const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
+
+@Injectable()
+export class SalesService {
+  constructor(
+    @InjectRepository(SalesOrder) private readonly repo: Repository<SalesOrder>,
+    @InjectRepository(SalesOrderItem) private readonly itemRepo: Repository<SalesOrderItem>,
+    @InjectRepository(Customer) private readonly customerRepo: Repository<Customer>,
+    @InjectRepository(Product) private readonly productRepo: Repository<Product>,
+    @InjectRepository(Currency) private readonly currencyRepo: Repository<Currency>,
+    private readonly dataSource: DataSource,
+  ) {}
+
+  /** Never leak raw ids to clients — every relation is flattened to codes/names. */
+  private toDto(o: SalesOrder) {
+    const outstanding = Number(o.total_amount) - Number(o.amount_paid);
+    return {
+      ...o,
+      customer_code: o.customer?.code ?? null,
+      customer_name: o.customer?.legal_name ?? null,
+      customer_phone: o.customer?.phone ?? null,
+      currency_code: o.currency?.code ?? null,
+      currency_symbol: o.currency?.symbol ?? null,
+      outstanding_amount: money(Math.max(outstanding, 0)),
+      items: (o.items ?? []).map((i) => ({
+        ...i,
+        uom_code: i.uom?.code ?? null,
+        product_code: i.product_code_snapshot,
+        description: i.description_snapshot,
+      })),
+    };
+  }
+
+  private async nextOrderNo() {
+    const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const like = `SO-${datePart}-%`;
+    const last = await this.repo
+      .createQueryBuilder('o')
+      .withDeleted()
+      .where('o.order_no LIKE :like', { like })
+      .orderBy('o.order_no', 'DESC')
+      .getOne();
+    const seq = last ? Number(last.order_no.split('-').pop() ?? '0') + 1 : 1;
+    return `SO-${datePart}-${String(seq).padStart(4, '0')}`;
+  }
+
+  private async resolveCurrency(code: string | undefined, fallbackId: string | null) {
+    if (code) {
+      const found = await this.currencyRepo.findOne({ where: { code: code.toUpperCase() } });
+      if (!found) throw new BadRequestException(`Unknown currency "${code}"`);
+      return found;
+    }
+    if (fallbackId) {
+      const found = await this.currencyRepo.findOne({ where: { id: fallbackId } });
+      if (found) return found;
+    }
+    return this.currencyRepo.findOne({ where: { code: 'SAR' } });
+  }
+
+  /** Build item rows with snapshotted product data and per-line totals. */
+  private async buildItems(dtoItems: SalesOrderItemDto[]) {
+    const ids = [...new Set(dtoItems.map((i) => i.product_id))];
+    const products = await this.productRepo.find({ where: { id: In(ids) } });
+    const byId = new Map(products.map((p) => [p.id, p]));
+
+    const rows = dtoItems.map((i) => {
+      const p = byId.get(i.product_id);
+      if (!p) throw new BadRequestException('Unknown product on one of the order lines');
+      const unitPrice = i.unit_price ?? Number(p.sellingPrice);
+      const discount = i.discount_amount ?? 0;
+      const lineTotal = Math.max(i.qty * unitPrice - discount, 0);
+      return {
+        product_id: p.id,
+        stock_id: i.stock_id ?? null,
+        product_code_snapshot: p.productCode ?? null,
+        description_snapshot: p.description ?? null,
+        qty: i.qty.toFixed(3),
+        uom_id: i.uom_id ?? p.base_uom_id ?? null,
+        unit_price: money(unitPrice),
+        unit_cost_snapshot: money(Number(p.buyingPrice ?? 0)),
+        discount_amount: money(discount),
+        line_total: money(lineTotal),
+      };
+    });
+    const subtotal = rows.reduce((s, r) => s + Number(r.line_total), 0);
+    return { rows, subtotal };
+  }
+
+  private totals(subtotal: number, vatRate: number) {
+    const vat = (subtotal * vatRate) / 100;
+    return {
+      subtotal: money(subtotal),
+      vat_rate: vatRate.toFixed(2),
+      vat_amount: money(vat),
+      total_amount: money(subtotal + vat),
+    };
+  }
+
+  async list(params: { search?: string; status?: string; customer_id?: string } = {}) {
+    const qb = this.repo
+      .createQueryBuilder('o')
+      .leftJoinAndSelect('o.customer', 'customer')
+      .leftJoinAndSelect('o.currency', 'currency')
+      .leftJoinAndSelect('o.items', 'items')
+      .leftJoinAndSelect('items.uom', 'uom')
+      .where('o.deleted_at IS NULL')
+      .orderBy('o.created_at', 'DESC');
+
+    if (params.status) qb.andWhere('o.status = :st', { st: params.status });
+    if (params.customer_id) qb.andWhere('o.customer_id = :cid', { cid: params.customer_id });
+    if (params.search?.trim()) {
+      const term = `%${params.search.trim()}%`;
+      qb.andWhere(
+        '(o.order_no LIKE :term OR o.invoice_no LIKE :term OR customer.legal_name LIKE :term OR customer.code LIKE :term)',
+        { term },
+      );
+    }
+    const rows = await qb.getMany();
+    return rows.map((r) => this.toDto(r));
+  }
+
+  async findOne(id: string) {
+    const o = await this.repo.findOne({ where: { id, deleted_at: IsNull() } });
+    if (!o) throw new NotFoundException('Sales order not found');
+    return this.toDto(o);
+  }
+
+  async create(dto: CreateSalesOrderDto, actor: string) {
+    const customer = await this.customerRepo.findOne({ where: { id: dto.customer_id } });
+    if (!customer) throw new BadRequestException('Unknown customer — register the customer first');
+    if (customer.status !== 'active')
+      throw new BadRequestException('That customer is inactive — reactivate it before selling');
+
+    const currency = await this.resolveCurrency(dto.currency_code, customer.currency_id);
+    const { rows, subtotal } = await this.buildItems(dto.items);
+    const vatRate = dto.vat_rate ?? 15;
+
+    const id = await this.dataSource.transaction(async (mgr) => {
+      const order = await mgr.save(
+        mgr.create(SalesOrder, {
+          order_no: await this.nextOrderNo(),
+          customer_id: customer.id,
+          order_date: dto.order_date ?? new Date().toISOString().slice(0, 10),
+          expected_delivery_date: dto.expected_delivery_date ?? null,
+          status: 'draft' as SalesOrderStatus,
+          currency_id: currency?.id ?? null,
+          discount_amount: '0.00',
+          amount_paid: '0.00',
+          notes: dto.notes ?? null,
+          created_by: actor,
+          updated_by: actor,
+          ...this.totals(subtotal, vatRate),
+        }),
+      );
+      await mgr.save(rows.map((r) => mgr.create(SalesOrderItem, { ...r, order_id: order.id })));
+      return order.id;
+    });
+    return this.findOne(id);
+  }
+
+  async update(id: string, dto: UpdateSalesOrderDto, actor: string) {
+    const order = await this.repo.findOne({ where: { id, deleted_at: IsNull() } });
+    if (!order) throw new NotFoundException('Sales order not found');
+    if (order.status !== 'draft')
+      throw new BadRequestException(
+        `Only draft orders can be edited — this order is "${order.status}".`,
+      );
+
+    if (dto.currency_code) {
+      const currency = await this.resolveCurrency(dto.currency_code, order.currency_id);
+      order.currency_id = currency?.id ?? null;
+    }
+    if (dto.order_date) order.order_date = dto.order_date;
+    if (dto.expected_delivery_date !== undefined)
+      order.expected_delivery_date = dto.expected_delivery_date ?? null;
+    if (dto.notes !== undefined) order.notes = dto.notes ?? null;
+
+    const vatRate = dto.vat_rate ?? Number(order.vat_rate);
+    if (dto.items?.length) {
+      const { rows, subtotal } = await this.buildItems(dto.items);
+      await this.dataSource.transaction(async (mgr) => {
+        await mgr.delete(SalesOrderItem, { order_id: order.id });
+        await mgr.save(rows.map((r) => mgr.create(SalesOrderItem, { ...r, order_id: order.id })));
+        Object.assign(order, this.totals(subtotal, vatRate), { updated_by: actor });
+        await mgr.save(SalesOrder, order);
+      });
+    } else {
+      Object.assign(order, this.totals(Number(order.subtotal), vatRate), { updated_by: actor });
+      await this.repo.save(order);
+    }
+    return this.findOne(id);
+  }
+
+  /** Forward-only status machine with the data each stage legally requires. */
+  async changeStatus(id: string, dto: ChangeSalesStatusDto, actor: string) {
+    const order = await this.repo.findOne({ where: { id, deleted_at: IsNull() } });
+    if (!order) throw new NotFoundException('Sales order not found');
+
+    const allowedFrom = SALES_ALLOWED_FROM[dto.status] ?? [];
+    if (!allowedFrom.includes(order.status)) {
+      throw new BadRequestException(
+        `Cannot move a "${order.status}" order to "${dto.status}". Allowed from: ${
+          allowedFrom.join(', ') || 'nothing'
+        }.`,
+      );
+    }
+
+    if (dto.status === 'invoiced') {
+      if (!dto.invoice_no?.trim())
+        throw new BadRequestException('A sales invoice number is required to invoice this order.');
+      order.invoice_no = dto.invoice_no.trim();
+      order.invoiced_at = new Date();
+    }
+    if (dto.status === 'paid') {
+      const paid = dto.amount_paid ?? Number(order.total_amount);
+      if (!(paid > 0)) throw new BadRequestException('Enter the amount received.');
+      if (paid + 0.009 < Number(order.total_amount))
+        throw new BadRequestException(
+          `Payment is short — ${money(Number(order.total_amount) - paid)} still outstanding. Record a partial payment instead.`,
+        );
+      order.amount_paid = money(paid);
+      order.paid_at = new Date();
+    }
+    if (dto.status === 'cancelled') {
+      if (!dto.reason?.trim())
+        throw new BadRequestException('A cancellation reason is required.');
+      order.cancel_reason = dto.reason.trim();
+    }
+
+    order.status = dto.status;
+    order.updated_by = actor;
+    await this.repo.save(order);
+    return this.findOne(id);
+  }
+
+  /** Partial settlement without advancing the lifecycle. */
+  async recordPayment(id: string, amount: number, actor: string) {
+    const order = await this.repo.findOne({ where: { id, deleted_at: IsNull() } });
+    if (!order) throw new NotFoundException('Sales order not found');
+    if (!(amount > 0)) throw new BadRequestException('Enter an amount greater than zero.');
+    if (order.status === 'cancelled' || order.status === 'draft')
+      throw new BadRequestException('Confirm the order before recording payments.');
+
+    const paid = Number(order.amount_paid) + amount;
+    if (paid > Number(order.total_amount) + 0.009)
+      throw new BadRequestException('That payment exceeds the order total.');
+    order.amount_paid = money(paid);
+    if (paid + 0.009 >= Number(order.total_amount)) {
+      order.status = 'paid';
+      order.paid_at = new Date();
+    }
+    order.updated_by = actor;
+    await this.repo.save(order);
+    return this.findOne(id);
+  }
+
+  async remove(id: string, actor: string) {
+    const order = await this.repo.findOne({ where: { id, deleted_at: IsNull() } });
+    if (!order) throw new NotFoundException('Sales order not found');
+    if (order.status !== 'draft' && order.status !== 'cancelled')
+      throw new BadRequestException('Only draft or cancelled orders can be deleted.');
+    order.updated_by = actor;
+    await this.repo.save(order);
+    await this.repo.softDelete(id);
+    return { id, deleted: true };
+  }
+}

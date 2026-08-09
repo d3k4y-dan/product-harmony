@@ -11,6 +11,7 @@ import { VendorsModule } from './vendors/vendors.module';
 import { CustomersModule } from './customers/customers.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { HrModule } from './hr/hr.module';
+import { SalesModule } from './sales/sales.module';
 
 
 
@@ -44,6 +45,7 @@ import { HrModule } from './hr/hr.module';
     CustomersModule,
     DashboardModule,
     HrModule,
+    SalesModule,
   ],
 })
 export class AppModule {}

@@ -8,9 +8,11 @@ import { StockHistory } from '../stock/stock-history.entity';
 import { Product } from '../products/product.entity';
 import { Vendor } from '../vendors/vendor.entity';
 import { User } from '../users/user.entity';
+import { SalesOrder } from '../sales/sales-order.entity';
+import { Customer } from '../customers/customer.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Stock, StockDocument, StockHistory, Product, Vendor, User])],
+  imports: [TypeOrmModule.forFeature([Stock, StockDocument, StockHistory, Product, Vendor, User, SalesOrder, Customer])],
   providers: [DashboardService],
   controllers: [DashboardController],
 })
