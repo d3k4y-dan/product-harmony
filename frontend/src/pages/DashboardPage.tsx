@@ -253,6 +253,96 @@ export function DashboardPage() {
           />
         </ChartCard>
       </div>
+
+      {/* ---------------- Sales ---------------- */}
+      <div>
+        <h2 className="font-serif text-xl text-ink">Sales</h2>
+        <p className="text-sm text-brown-500">Revenue, collections and customer demand</p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Kpi label="Sales orders" value={data.sales.kpis.orders_total} hint={`${data.sales.kpis.orders_period} in the last ${days} days`} />
+        <Kpi label="Open orders" value={data.sales.kpis.orders_open} hint={`${data.sales.kpis.orders_cancelled} cancelled`} />
+        <Kpi
+          label="Revenue billed"
+          value={data.sales.kpis.revenue_by_currency
+            .map((r) => formatMoney(r.revenue, r.currency_code))
+            .join(' · ') || '—'}
+          hint={`Avg order ${formatMoney(data.sales.kpis.avg_order_value, data.sales.kpis.revenue_by_currency[0]?.currency_code ?? 'SAR')}`}
+        />
+        <Kpi
+          label="Outstanding"
+          tone="warn"
+          value={data.sales.kpis.revenue_by_currency
+            .map((r) => formatMoney(r.outstanding, r.currency_code))
+            .join(' · ') || '—'}
+          hint={`${data.sales.kpis.customers_buying} of ${data.sales.kpis.customers_active} active customers buying`}
+        />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Revenue trend" subtitle="Billed vs collected per month">
+          <LineChart
+            data={data.sales.monthly.map((m) => ({ label: m.label, value: m.revenue }))}
+            valuePrefix=""
+          />
+        </ChartCard>
+
+        <ChartCard title="Order status" subtitle="Where the sales pipeline sits today">
+          <DonutChart
+            data={data.sales.status_breakdown.map((s, i) => ({
+              label: s.status.replace(/_/g, ' '),
+              value: s.count,
+              color: CHART_COLORS[i % CHART_COLORS.length],
+            }))}
+          />
+        </ChartCard>
+
+        <ChartCard title="Top customers" subtitle="By billed revenue">
+          <Table
+            head={['Customer', 'Orders', 'Revenue', 'Outstanding']}
+            rows={data.sales.top_customers.map((c) => [
+              <span key="c">
+                <span className="font-medium text-ink">{c.customer_name}</span>
+                {c.customer_code && <span className="block text-xs text-brown-500">{c.customer_code}</span>}
+              </span>,
+              c.orders,
+              formatMoney(c.revenue, c.currency_code),
+              formatMoney(c.outstanding, c.currency_code),
+            ])}
+          />
+        </ChartCard>
+
+        <ChartCard title="Best sellers" subtitle="Products driving revenue and margin">
+          <Table
+            head={['Product', 'Qty sold', 'Revenue', 'Margin']}
+            rows={data.sales.best_sellers.map((b) => [
+              <span key="b">
+                <span className="font-medium text-ink">{b.product_code ?? '—'}</span>
+                {b.description && <span className="block text-xs text-brown-500">{b.description}</span>}
+              </span>,
+              b.qty,
+              formatMoney(b.revenue),
+              formatMoney(b.margin),
+            ])}
+          />
+        </ChartCard>
+
+        <ChartCard title="Recent sales orders" subtitle="Latest customer activity">
+          <Table
+            head={['Order', 'Customer', 'Status', 'Total', 'Outstanding']}
+            rows={data.sales.recent_orders.map((o) => [
+              <span key="o" className="font-medium text-ink">
+                {o.order_no}
+              </span>,
+              o.customer_name,
+              o.status,
+              formatMoney(o.total_amount, o.currency_code),
+              formatMoney(o.outstanding, o.currency_code),
+            ])}
+          />
+        </ChartCard>
+      </div>
     </div>
   );
 }

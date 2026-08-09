@@ -95,4 +95,57 @@ export interface DashboardOverview {
   stock_ageing: { label: string; lines: number; value: number }[];
   products_by_department: { label: string; count: number }[];
   stage_durations: { transition: string; avg_days: number; samples: number }[];
+  sales: {
+    kpis: {
+      orders_total: number;
+      orders_period: number;
+      orders_open: number;
+      orders_cancelled: number;
+      customers_total: number;
+      customers_active: number;
+      customers_buying: number;
+      avg_order_value: number;
+      gross_margin: number;
+      revenue_by_currency: {
+        currency_code: string;
+        revenue: number;
+        collected: number;
+        outstanding: number;
+        orders: number;
+      }[];
+    };
+    status_breakdown: { status: string; count: number }[];
+    monthly: { month: string; label: string; orders: number; revenue: number; collected: number }[];
+    daily: { date: string; label: string; orders: number; revenue: number }[];
+    top_customers: {
+      customer_id: string;
+      customer_code: string | null;
+      customer_name: string;
+      orders: number;
+      revenue: number;
+      collected: number;
+      outstanding: number;
+      currency_code: string;
+      last_order_at: string | null;
+    }[];
+    best_sellers: {
+      product_id: string;
+      product_code: string | null;
+      description: string | null;
+      qty: number;
+      revenue: number;
+      margin: number;
+      orders: number;
+    }[];
+    recent_orders: {
+      id: string;
+      order_no: string;
+      customer_name: string;
+      status: string;
+      order_date: string;
+      total_amount: number;
+      outstanding: number;
+      currency_code: string;
+    }[];
+  };
 }
