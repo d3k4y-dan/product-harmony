@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SalesOrder } from './sales-order.entity';
 import { SalesOrderItem } from './sales-order-item.entity';
+import { SalesDocument } from './sales-document.entity';
 import { SalesService } from './sales.service';
 import { SalesController } from './sales.controller';
 import { Customer } from '../customers/customer.entity';
@@ -10,7 +11,14 @@ import { Currency } from '../master-data/currency.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([SalesOrder, SalesOrderItem, Customer, Product, Currency]),
+    TypeOrmModule.forFeature([
+      SalesOrder,
+      SalesOrderItem,
+      SalesDocument,
+      Customer,
+      Product,
+      Currency,
+    ]),
   ],
   providers: [SalesService],
   controllers: [SalesController],

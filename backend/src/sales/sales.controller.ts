@@ -9,8 +9,10 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
@@ -43,6 +45,24 @@ export class SalesController {
   findOne(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.service.findOne(id);
   }
+
+  /** System-issued delivery orders and invoices for this order. */
+  @Get(':id/documents')
+  documents(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.service.documents(id);
+  }
+
+  @Get(':id/documents/:docId/print')
+  async print(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('docId', new ParseUUIDPipe()) docId: string,
+    @Res() res: Response,
+  ) {
+    const html = await this.service.renderDocument(id, docId);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(html);
+  }
+
 
   @Post()
   @Roles('admin', 'manager', 'sales')

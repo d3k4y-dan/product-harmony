@@ -12,6 +12,12 @@ import { Product } from '../products/product.entity';
 import { Currency } from '../master-data/currency.entity';
 import { CreateSalesOrderDto, SalesOrderItemDto } from './dto/create-sales-order.dto';
 import { ChangeSalesStatusDto, UpdateSalesOrderDto } from './dto/update-sales-order.dto';
+import {
+  SalesDocument,
+  SALES_DOC_PREFIX,
+  type SalesDocType,
+} from './sales-document.entity';
+import { renderSalesDocumentHtml } from './sales-document-templates';
 
 const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 
@@ -23,6 +29,7 @@ export class SalesService {
     @InjectRepository(Customer) private readonly customerRepo: Repository<Customer>,
     @InjectRepository(Product) private readonly productRepo: Repository<Product>,
     @InjectRepository(Currency) private readonly currencyRepo: Repository<Currency>,
+    @InjectRepository(SalesDocument) private readonly docRepo: Repository<SalesDocument>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -220,10 +227,10 @@ export class SalesService {
       );
     }
 
+    // The invoice number is issued by the system; a manual override is only
+    // honoured when the caller explicitly supplies one.
     if (dto.status === 'invoiced') {
-      if (!dto.invoice_no?.trim())
-        throw new BadRequestException('A sales invoice number is required to invoice this order.');
-      order.invoice_no = dto.invoice_no.trim();
+      order.invoice_no = dto.invoice_no?.trim() || (await this.nextDocNo('sales_invoice'));
       order.invoiced_at = new Date();
     }
     if (dto.status === 'paid') {
@@ -245,7 +252,60 @@ export class SalesService {
     order.status = dto.status;
     order.updated_by = actor;
     await this.repo.save(order);
+
+    // Delivery notes and invoices are system-generated — never typed by hand.
+    if (dto.status === 'delivered') await this.issueDocument(order.id, 'delivery_order', actor);
+    if (dto.status === 'invoiced')
+      await this.issueDocument(order.id, 'sales_invoice', actor, order.invoice_no ?? undefined);
+
     return this.findOne(id);
+  }
+
+  /** Sequential document numbers, e.g. DO-20260810-0001 / INV-20260810-0001. */
+  private async nextDocNo(type: SalesDocType) {
+    const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const like = `${SALES_DOC_PREFIX[type]}-${datePart}-%`;
+    const last = await this.docRepo
+      .createQueryBuilder('d')
+      .where('d.doc_no LIKE :like', { like })
+      .orderBy('d.doc_no', 'DESC')
+      .getOne();
+    const seq = last ? Number(last.doc_no.split('-').pop() ?? '0') + 1 : 1;
+    return `${SALES_DOC_PREFIX[type]}-${datePart}-${String(seq).padStart(4, '0')}`;
+  }
+
+  /**
+   * Issues a document once per order and type. The order snapshot is stored on
+   * the document so reprints never change when the order changes later.
+   */
+  async issueDocument(orderId: string, type: SalesDocType, actor: string, docNo?: string) {
+    const existing = await this.docRepo.findOne({ where: { order_id: orderId, doc_type: type } });
+    if (existing) return existing;
+    const snapshot = await this.findOne(orderId);
+    return this.docRepo.save(
+      this.docRepo.create({
+        doc_no: docNo ?? (await this.nextDocNo(type)),
+        doc_type: type,
+        order_id: orderId,
+        payload: snapshot as unknown as Record<string, unknown>,
+        issued_at: new Date(),
+        issued_by: actor,
+      }),
+    );
+  }
+
+  async documents(orderId: string) {
+    return this.docRepo.find({ where: { order_id: orderId }, order: { issued_at: 'ASC' } });
+  }
+
+  /** Printable HTML rendered from the stored snapshot. */
+  async renderDocument(orderId: string, docId: string) {
+    const doc = await this.docRepo.findOne({ where: { id: docId, order_id: orderId } });
+    if (!doc) throw new NotFoundException('Document not found');
+    const order = (doc.payload ?? (await this.findOne(orderId))) as unknown as Parameters<
+      typeof renderSalesDocumentHtml
+    >[1];
+    return renderSalesDocumentHtml(doc, order);
   }
 
   /** Partial settlement without advancing the lifecycle. */

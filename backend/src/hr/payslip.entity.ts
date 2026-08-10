@@ -92,8 +92,25 @@ export class Payslip {
   @Column({ name: 'absent_days', type: 'int', default: 0 })
   absent_days!: number;
 
+  /** Working days configured for the month — the daily-rate divisor. */
+  @Column({ name: 'working_days', type: 'int', default: 0 })
+  working_days!: number;
+
+  /** Approved leave inside the entitlement (fully paid). */
+  @Column({ name: 'paid_leave_days', type: 'decimal', precision: 6, scale: 2, default: '0.00' })
+  paid_leave_days!: string;
+
+  /** Approved leave beyond the entitlement — deducted at the daily rate. */
+  @Column({ name: 'unpaid_leave_days', type: 'decimal', precision: 6, scale: 2, default: '0.00' })
+  unpaid_leave_days!: string;
+
+  /** True when the scheduler issued this payslip rather than a person. */
+  @Column({ name: 'auto_generated', type: 'boolean', default: false })
+  auto_generated!: boolean;
+
   @Column({ name: 'overtime_hours', type: 'decimal', precision: 6, scale: 2, default: '0.00' })
   overtime_hours!: string;
+
 
   @Column({ type: 'varchar', length: 16, default: 'draft' })
   status!: PayslipStatus;
