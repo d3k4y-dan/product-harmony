@@ -12,6 +12,12 @@ import { Product } from '../products/product.entity';
 import { Currency } from '../master-data/currency.entity';
 import { CreateSalesOrderDto, SalesOrderItemDto } from './dto/create-sales-order.dto';
 import { ChangeSalesStatusDto, UpdateSalesOrderDto } from './dto/update-sales-order.dto';
+import {
+  SalesDocument,
+  SALES_DOC_PREFIX,
+  type SalesDocType,
+} from './sales-document.entity';
+import { renderSalesDocumentHtml } from './sales-document-templates';
 
 const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 
