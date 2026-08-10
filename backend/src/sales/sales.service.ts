@@ -245,7 +245,60 @@ export class SalesService {
     order.status = dto.status;
     order.updated_by = actor;
     await this.repo.save(order);
+
+    // Delivery notes and invoices are system-generated — never typed by hand.
+    if (dto.status === 'delivered') await this.issueDocument(order.id, 'delivery_order', actor);
+    if (dto.status === 'invoiced')
+      await this.issueDocument(order.id, 'sales_invoice', actor, order.invoice_no ?? undefined);
+
     return this.findOne(id);
+  }
+
+  /** Sequential document numbers, e.g. DO-20260810-0001 / INV-20260810-0001. */
+  private async nextDocNo(type: SalesDocType) {
+    const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const like = `${SALES_DOC_PREFIX[type]}-${datePart}-%`;
+    const last = await this.docRepo
+      .createQueryBuilder('d')
+      .where('d.doc_no LIKE :like', { like })
+      .orderBy('d.doc_no', 'DESC')
+      .getOne();
+    const seq = last ? Number(last.doc_no.split('-').pop() ?? '0') + 1 : 1;
+    return `${SALES_DOC_PREFIX[type]}-${datePart}-${String(seq).padStart(4, '0')}`;
+  }
+
+  /**
+   * Issues a document once per order and type. The order snapshot is stored on
+   * the document so reprints never change when the order changes later.
+   */
+  async issueDocument(orderId: string, type: SalesDocType, actor: string, docNo?: string) {
+    const existing = await this.docRepo.findOne({ where: { order_id: orderId, doc_type: type } });
+    if (existing) return existing;
+    const snapshot = await this.findOne(orderId);
+    return this.docRepo.save(
+      this.docRepo.create({
+        doc_no: docNo ?? (await this.nextDocNo(type)),
+        doc_type: type,
+        order_id: orderId,
+        payload: snapshot as unknown as Record<string, unknown>,
+        issued_at: new Date(),
+        issued_by: actor,
+      }),
+    );
+  }
+
+  async documents(orderId: string) {
+    return this.docRepo.find({ where: { order_id: orderId }, order: { issued_at: 'ASC' } });
+  }
+
+  /** Printable HTML rendered from the stored snapshot. */
+  async renderDocument(orderId: string, docId: string) {
+    const doc = await this.docRepo.findOne({ where: { id: docId, order_id: orderId } });
+    if (!doc) throw new NotFoundException('Document not found');
+    const order = (doc.payload ?? (await this.findOne(orderId))) as unknown as Parameters<
+      typeof renderSalesDocumentHtml
+    >[1];
+    return renderSalesDocumentHtml(doc, order);
   }
 
   /** Partial settlement without advancing the lifecycle. */
