@@ -29,6 +29,7 @@ export class SalesService {
     @InjectRepository(Customer) private readonly customerRepo: Repository<Customer>,
     @InjectRepository(Product) private readonly productRepo: Repository<Product>,
     @InjectRepository(Currency) private readonly currencyRepo: Repository<Currency>,
+    @InjectRepository(SalesDocument) private readonly docRepo: Repository<SalesDocument>,
     private readonly dataSource: DataSource,
   ) {}
 
