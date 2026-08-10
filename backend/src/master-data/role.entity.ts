@@ -1,6 +1,21 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
-export type RoleCode = 'admin' | 'manager' | 'warehouse' | 'sales' | 'employee';
+export type RoleCode =
+  | 'admin'
+  | 'manager'
+  | 'supervisor'
+  | 'warehouse'
+  | 'sales'
+  | 'employee';
+
+export const ROLE_CODES: RoleCode[] = [
+  'admin',
+  'manager',
+  'supervisor',
+  'warehouse',
+  'sales',
+  'employee',
+];
 
 @Entity({ name: 'roles' })
 export class Role {
