@@ -44,6 +44,24 @@ export class SalesController {
     return this.service.findOne(id);
   }
 
+  /** System-issued delivery orders and invoices for this order. */
+  @Get(':id/documents')
+  documents(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.service.documents(id);
+  }
+
+  @Get(':id/documents/:docId/print')
+  async print(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('docId', new ParseUUIDPipe()) docId: string,
+    @Res() res: Response,
+  ) {
+    const html = await this.service.renderDocument(id, docId);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(html);
+  }
+
+
   @Post()
   @Roles('admin', 'manager', 'sales')
   create(@Body() dto: CreateSalesOrderDto, @Req() req: AuthedRequest) {
