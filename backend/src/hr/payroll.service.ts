@@ -1,18 +1,68 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleInit,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Payslip, PayslipStatus } from './payslip.entity';
 import { EmployeeProfile } from './employee-profile.entity';
 import { AttendanceService } from './attendance.service';
+import { LeaveService } from './leave.service';
+import { PayrollSettingsService } from './payroll-settings.service';
 import { BulkGeneratePayslipDto, GeneratePayslipDto } from './dto/payslip.dto';
 
+/** How often the scheduler checks whether today is the configured pay day. */
+const SCHEDULER_TICK_MS = 60 * 60 * 1000;
+
 @Injectable()
-export class PayrollService {
+export class PayrollService implements OnModuleInit {
+  private readonly logger = new Logger(PayrollService.name);
+  private timer: ReturnType<typeof setInterval> | null = null;
+
   constructor(
     @InjectRepository(Payslip) private readonly repo: Repository<Payslip>,
     @InjectRepository(EmployeeProfile) private readonly empRepo: Repository<EmployeeProfile>,
     private readonly attendance: AttendanceService,
+    private readonly leave: LeaveService,
+    private readonly settings: PayrollSettingsService,
   ) {}
+
+  /** Hourly tick — payslips are issued once, on the configured day. */
+  onModuleInit() {
+    this.timer = setInterval(() => {
+      void this.tick();
+    }, SCHEDULER_TICK_MS);
+    setTimeout(() => void this.tick(), 15_000);
+  }
+
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  private async tick() {
+    try {
+      const s = await this.settings.get();
+      if (!s.auto_generate) return;
+      if (new Date().getDate() !== s.pay_day) return;
+      const period = this.periodFor(s.period_offset);
+      if (s.last_run_period === period) return;
+      await this.runScheduled(period, 'payroll-scheduler');
+    } catch (err) {
+      this.logger.error(`Automatic payroll run failed: ${(err as Error).message}`);
+    }
+  }
+
+  private periodFor(offset: number) {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - offset);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
+
 
 
   private enrich(p: Payslip) {
