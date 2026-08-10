@@ -220,10 +220,10 @@ export class SalesService {
       );
     }
 
+    // The invoice number is issued by the system; a manual override is only
+    // honoured when the caller explicitly supplies one.
     if (dto.status === 'invoiced') {
-      if (!dto.invoice_no?.trim())
-        throw new BadRequestException('A sales invoice number is required to invoice this order.');
-      order.invoice_no = dto.invoice_no.trim();
+      order.invoice_no = dto.invoice_no?.trim() || (await this.nextDocNo('sales_invoice'));
       order.invoiced_at = new Date();
     }
     if (dto.status === 'paid') {
