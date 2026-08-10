@@ -48,6 +48,7 @@ export class MasterDataModule implements OnModuleInit {
     await this.seed(this.roleRepo, 'code', [
       { code: 'admin', name: 'Administrator' },
       { code: 'manager', name: 'Manager' },
+      { code: 'supervisor', name: 'Supervisor' },
       { code: 'warehouse', name: 'Warehouse Staff' },
       { code: 'sales', name: 'Sales Staff' },
       { code: 'employee', name: 'Employee' },
