@@ -111,3 +111,19 @@ export interface SalesOrderInput {
   notes?: string;
   items: SalesOrderItemInput[];
 }
+
+export type SalesDocType = 'delivery_order' | 'sales_invoice';
+
+export const SALES_DOC_LABEL: Record<SalesDocType, string> = {
+  delivery_order: 'Delivery order',
+  sales_invoice: 'Sales invoice',
+};
+
+export interface SalesDocument {
+  id: string;
+  doc_no: string;
+  doc_type: SalesDocType;
+  order_id: string;
+  issued_at: string;
+  issued_by: string | null;
+}
