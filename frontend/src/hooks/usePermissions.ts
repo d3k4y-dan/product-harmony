@@ -28,5 +28,8 @@ export function usePermissions() {
     canWriteSales: has('admin', 'manager', 'sales'),
     canDeleteSales: has('admin', 'manager'),
     canManageUsers: has('admin', 'manager'),
+    canApproveLeave: has('admin', 'manager', 'supervisor'),
+    canFinalApproveLeave: has('admin', 'manager'),
+    canConfigurePayroll: has('admin', 'manager'),
   };
 }

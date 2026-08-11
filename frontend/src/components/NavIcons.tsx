@@ -102,3 +102,10 @@ export const IconIdCard = (p: IconProps) => (
     <path d="M15 10h4M15 13.5h4" />
   </Base>
 );
+
+export const IconCalendar = (p: IconProps) => (
+  <Base {...p}>
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M8 3v4M16 3v4M3 10h18" />
+  </Base>
+);

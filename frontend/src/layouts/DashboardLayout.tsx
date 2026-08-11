@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import { usePermissions } from '../hooks/usePermissions';
 import {
   IconBox,
+  IconCalendar,
   IconClock,
   IconDashboard,
   IconHistory,
@@ -62,6 +63,7 @@ export function DashboardLayout() {
       items: [
         { to: '/my-profile', label: 'My profile', icon: IconIdCard },
         { to: '/my-attendance', label: 'Check in / out', icon: IconClock },
+        { to: '/leave', label: 'Leave', icon: IconCalendar },
       ],
     },
 
@@ -76,7 +78,10 @@ export function DashboardLayout() {
           },
           {
             title: 'Finance',
-            items: [{ to: '/payroll', label: 'Payroll', icon: IconWallet }],
+            items: [
+              { to: '/payroll', label: 'Payroll', icon: IconWallet },
+              { to: '/payroll/settings', label: 'Payroll settings', icon: IconShield },
+            ],
           },
           {
             title: 'Administration',
