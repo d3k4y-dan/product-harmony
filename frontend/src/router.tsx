@@ -14,6 +14,8 @@ import { AttendancePage } from './pages/AttendancePage';
 import { SelfAttendancePage } from './pages/SelfAttendancePage';
 import { PayrollPage } from './pages/PayrollPage';
 import { MyProfilePage } from './pages/MyProfilePage';
+import { LeavePage } from './pages/LeavePage';
+import { PayrollSettingsPage } from './pages/PayrollSettingsPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { RoleRoute } from './components/RoleRoute';
 
@@ -37,6 +39,7 @@ export const router = createBrowserRouter([
       { path: 'history', element: <HistoryPage /> },
       { path: 'my-attendance', element: <SelfAttendancePage /> },
       { path: 'my-profile', element: <MyProfilePage /> },
+      { path: 'leave', element: <LeavePage /> },
       {
         path: 'users',
         element: (
@@ -58,6 +61,14 @@ export const router = createBrowserRouter([
         element: (
           <RoleRoute allow={['admin', 'manager']}>
             <AttendancePage />
+          </RoleRoute>
+        ),
+      },
+      {
+        path: 'payroll/settings',
+        element: (
+          <RoleRoute allow={['admin', 'manager']}>
+            <PayrollSettingsPage />
           </RoleRoute>
         ),
       },
