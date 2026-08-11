@@ -281,6 +281,29 @@ export function SalesPage() {
                         {formatMoney(o.vat_amount, o.currency_code)}) · Paid {formatMoney(o.amount_paid, o.currency_code)}
                         {o.cancel_reason ? ` · Cancelled: ${o.cancel_reason}` : ''}
                       </div>
+
+                      <div className="mt-3 border-t border-brown-100 pt-2">
+                        <div className="text-xs font-medium uppercase tracking-wide text-brown-500">
+                          System documents
+                        </div>
+                        {!docs[o.id]?.length ? (
+                          <p className="mt-1 text-xs text-brown-500">
+                            A delivery order is issued on delivery and an invoice on invoicing.
+                          </p>
+                        ) : (
+                          <div className="mt-1 flex flex-wrap gap-2">
+                            {docs[o.id].map((d) => (
+                              <button
+                                key={d.id}
+                                className="btn-ghost !px-2 !py-1 text-xs"
+                                onClick={() => void openDocument(o.id, d.id)}
+                              >
+                                {SALES_DOC_LABEL[d.doc_type]} · {d.doc_no}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 )}
