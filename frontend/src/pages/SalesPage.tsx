@@ -5,10 +5,12 @@ import { usePermissions } from '../hooks/usePermissions';
 import { formatMoney } from '../types/stock';
 import { toast } from '../lib/toast';
 import {
+  SALES_DOC_LABEL,
   SALES_ORDER_STATUSES,
   SALES_STATUS_LABEL,
   SALES_STATUS_TONE,
   nextSalesStatuses,
+  type SalesDocument,
   type SalesOrder,
   type SalesOrderStatus,
 } from '../types/sales';
@@ -23,6 +25,31 @@ export function SalesPage() {
   const [editing, setEditing] = useState<SalesOrder | null>(null);
   const [creating, setCreating] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [docs, setDocs] = useState<Record<string, SalesDocument[]>>({});
+
+  /** Delivery orders and invoices are issued by the system — fetch on expand. */
+  const loadDocuments = async (id: string) => {
+    try {
+      const list = await salesService.documents(id);
+      setDocs((d) => ({ ...d, [id]: list }));
+    } catch {
+      setDocs((d) => ({ ...d, [id]: [] }));
+    }
+  };
+
+  const toggleExpand = (id: string) => {
+    const next = expanded === id ? null : id;
+    setExpanded(next);
+    if (next && !docs[next]) void loadDocuments(next);
+  };
+
+  const openDocument = async (orderId: string, docId: string) => {
+    try {
+      await salesService.openDocument(orderId, docId);
+    } catch (e) {
+      toast('error', e instanceof Error ? e.message : 'Could not open the document');
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -56,7 +83,15 @@ export function SalesPage() {
       body.amount_paid = Number(amount);
     }
     await salesService.changeStatus(o.id, body);
-    toast('success', `${o.order_no} → ${SALES_STATUS_LABEL[next]}`);
+    toast(
+      'success',
+      next === 'delivered'
+        ? `${o.order_no} delivered — delivery order generated`
+        : next === 'invoiced'
+          ? `${o.order_no} invoiced — invoice generated`
+          : `${o.order_no} → ${SALES_STATUS_LABEL[next]}`,
+    );
+    if (expanded === o.id || docs[o.id]) void loadDocuments(o.id);
     void load();
   };
 
@@ -155,7 +190,7 @@ export function SalesPage() {
                   <td className="px-3 py-2">
                     <button
                       className="font-medium text-ink underline-offset-2 hover:underline"
-                      onClick={() => setExpanded(expanded === o.id ? null : o.id)}
+                      onClick={() => toggleExpand(o.id)}
                     >
                       {o.order_no}
                     </button>
