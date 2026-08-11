@@ -85,7 +85,7 @@ export function PayrollSettingsPage() {
       setSettings(saved);
       toast('success', 'Payroll schedule saved');
     } catch (e) {
-      notifyApiError(e as ApiError);
+      notifyApiError(e, 'Could not save the payroll schedule');
     } finally {
       setSavingSettings(false);
     }
@@ -114,7 +114,7 @@ export function PayrollSettingsPage() {
       toast('success', `Working days set for ${period}`);
       setCalendars(await payrollSettingsService.calendars());
     } catch (e) {
-      notifyApiError(e as ApiError);
+      notifyApiError(e, 'Could not save the working days');
     } finally {
       setSavingCalendar(false);
     }
@@ -126,7 +126,7 @@ export function PayrollSettingsPage() {
       await payrollSettingsService.removeCalendar(row.id);
       setCalendars(await payrollSettingsService.calendars());
     } catch (e) {
-      notifyApiError(e as ApiError);
+      notifyApiError(e, 'Could not remove that calendar entry');
     }
   };
 
@@ -138,7 +138,7 @@ export function PayrollSettingsPage() {
       toast('success', 'Payroll run finished — check the Payroll screen');
       await load();
     } catch (e) {
-      notifyApiError(e as ApiError);
+      notifyApiError(e, 'The payroll run failed');
     } finally {
       setRunning(false);
     }

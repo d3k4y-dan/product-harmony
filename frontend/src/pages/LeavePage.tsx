@@ -79,7 +79,7 @@ export function LeavePage() {
       setReason('');
       await load();
     } catch (e) {
-      notifyApiError(e as ApiError);
+      notifyApiError(e, 'Could not submit the leave request');
     } finally {
       setSaving(false);
     }
@@ -96,7 +96,7 @@ export function LeavePage() {
       toast('success', `Request ${action === 'approve' ? 'approved' : 'rejected'}`);
       await load();
     } catch (e) {
-      notifyApiError(e as ApiError);
+      notifyApiError(e, 'Could not record that decision');
     }
   };
 
@@ -107,7 +107,7 @@ export function LeavePage() {
       toast('success', 'Request withdrawn');
       await load();
     } catch (e) {
-      notifyApiError(e as ApiError);
+      notifyApiError(e, 'Could not withdraw the request');
     }
   };
 
