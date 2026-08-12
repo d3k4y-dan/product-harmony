@@ -97,7 +97,7 @@ export function StockPage() {
   };
 
   useEffect(() => {
-    productsService.list({ limit: 100 }).then((r) => setProducts(r.items)).catch(() => {});
+    productsService.list({ limit: 50 }).then((r) => setProducts(r.items)).catch(() => {});
   }, []);
 
   // Debounce the typed search so each keystroke doesn't hit the API.

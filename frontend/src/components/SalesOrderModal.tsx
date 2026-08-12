@@ -56,8 +56,8 @@ export function SalesOrderModal({
   useEffect(() => {
     void (async () => {
       const [p, c] = await Promise.all([
-        productsService.list({ limit: 500 }),
-        customersService.list({ limit: 500, status: 'active' }),
+        productsService.list({ limit: 50 }),
+        customersService.list({ limit: 50, status: 'active' }),
       ]);
       setProducts(p.items);
       setCustomers(c.items);
