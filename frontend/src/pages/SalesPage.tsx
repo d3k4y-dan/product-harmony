@@ -84,8 +84,17 @@ export function SalesPage() {
     }
   };
 
-  const openProof = (payment: SalesPayment) => {
-    const src = payment.proof_file_data ?? '';
+  const openProof = async (order: SalesOrder, payment: SalesPayment) => {
+    let src = payment.proof_file_data ?? '';
+    if (!src) {
+      try {
+        const full = await salesService.payments(order.id);
+        src = full.find((p) => p.id === payment.id)?.proof_file_data ?? '';
+      } catch {
+        src = '';
+      }
+    }
+    if (!src) return toast('error', 'No proof file stored for this payment');
     const body = src.startsWith('data:application/pdf')
       ? `<embed src="${src}" type="application/pdf" style="width:100%;height:100%" />`
       : `<img src="${src}" style="max-width:100%" />`;
@@ -405,10 +414,10 @@ export function SalesPage() {
                                 {p.proof_doc_no && (
                                   <span className="text-brown-500">Doc {p.proof_doc_no}</span>
                                 )}
-                                {p.proof_file_data && (
+                                {(p.has_proof_file || p.proof_file_data) && (
                                   <button
                                     className="btn-ghost !px-2 !py-0.5 text-xs"
-                                    onClick={() => openProof(p)}
+                                    onClick={() => void openProof(o, p)}
                                   >
                                     View proof
                                   </button>

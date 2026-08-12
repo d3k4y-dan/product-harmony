@@ -97,7 +97,15 @@ export class SalesService {
       order: { created_at: 'ASC' },
     });
     const map = new Map<string, SalesPayment[]>();
-    for (const r of rows) map.set(r.order_id, [...(map.get(r.order_id) ?? []), r]);
+    // Proof scans can be large — list responses only advertise their presence.
+    for (const r of rows) {
+      const light = {
+        ...r,
+        proof_file_data: null,
+        has_proof_file: !!r.proof_file_data,
+      } as SalesPayment;
+      map.set(r.order_id, [...(map.get(r.order_id) ?? []), light]);
+    }
     return map;
   }
 
@@ -197,7 +205,10 @@ export class SalesService {
       where: { order_id: o.id },
       order: { created_at: 'ASC' },
     });
-    return this.toDto(o, payments);
+    return this.toDto(
+      o,
+      payments.map((p) => ({ ...p, proof_file_data: null, has_proof_file: !!p.proof_file_data }) as SalesPayment),
+    );
   }
 
   async create(dto: CreateSalesOrderDto, actor: string) {

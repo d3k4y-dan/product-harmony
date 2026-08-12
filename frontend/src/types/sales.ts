@@ -93,6 +93,7 @@ export interface SalesPayment {
   proof_doc_no: string | null;
   proof_file_name: string | null;
   proof_file_data?: string | null;
+  has_proof_file?: boolean;
   bank_reference: string | null;
   credit_reference: string | null;
   credit_days: number | null;
