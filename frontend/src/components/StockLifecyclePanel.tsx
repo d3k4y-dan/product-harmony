@@ -16,7 +16,8 @@ import {
   canRunStage,
   formatMoney,
 } from '../types/stock';
-import { stockDocumentsService } from '../services/stockDocuments.service';
+import { stockDocumentsService, documentPrintUrl } from '../services/stockDocuments.service';
+import { DocumentPreviewModal } from './DocumentPreviewModal';
 import { stockAttachmentsService } from '../services/stockAttachments.service';
 import { useAuth } from '../hooks/useAuth';
 import { useMasterData } from '../hooks/useMasterData';
@@ -67,6 +68,8 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
   const [activeStage, setActiveStage] = useState<StockDocType | null>(null);
   const [current, setCurrent] = useState<Stock>(stock);
   const [err, setErr] = useState<string | null>(null);
+  // Documents preview inside the app — never a blocked browser pop-up.
+  const [previewDoc, setPreviewDoc] = useState<{ id: string; label: string } | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -269,6 +272,14 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
           onRemoved={(id) => setAttachments((prev) => prev.filter((a) => a.id !== id))}
         />
       </div>
+
+      {previewDoc && (
+        <DocumentPreviewModal
+          title={previewDoc.label}
+          url={documentPrintUrl(previewDoc.id)}
+          onClose={() => setPreviewDoc(null)}
+        />
+      )}
     </div>
   );
 }
