@@ -1,7 +1,7 @@
 import { api } from './api';
 import type { StockDocType, StockDocument, Stock } from '../types/stock';
 
-/** Build a public URL to open the printable document view in a new tab. */
+/** Public URL of the printable document view — rendered in an in-app preview. */
 export function documentPrintUrl(docId: string): string {
   const base = (api.defaults.baseURL ?? '').replace(/\/$/, '');
   return `${base}/stock/documents/${docId}/pdf`;
@@ -23,9 +23,5 @@ export const stockDocumentsService = {
       { doc_type: docType, payload, ...money },
     );
     return data;
-  },
-
-  openPrint(docId: string) {
-    window.open(documentPrintUrl(docId), '_blank', 'noopener,noreferrer');
   },
 };

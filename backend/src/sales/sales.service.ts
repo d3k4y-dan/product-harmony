@@ -18,6 +18,8 @@ import {
   type SalesDocType,
 } from './sales-document.entity';
 import { renderSalesDocumentHtml } from './sales-document-templates';
+import { SalesPayment } from './sales-payment.entity';
+import { RecordSalesPaymentDto } from './dto/record-sales-payment.dto';
 
 const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 
@@ -30,14 +32,18 @@ export class SalesService {
     @InjectRepository(Product) private readonly productRepo: Repository<Product>,
     @InjectRepository(Currency) private readonly currencyRepo: Repository<Currency>,
     @InjectRepository(SalesDocument) private readonly docRepo: Repository<SalesDocument>,
+    @InjectRepository(SalesPayment) private readonly payRepo: Repository<SalesPayment>,
     private readonly dataSource: DataSource,
   ) {}
 
   /** Never leak raw ids to clients — every relation is flattened to codes/names. */
-  private toDto(o: SalesOrder) {
+  private toDto(o: SalesOrder, payments: SalesPayment[] = []) {
     const outstanding = Number(o.total_amount) - Number(o.amount_paid);
+    const credit = this.creditSummary(payments);
     return {
       ...o,
+      payments,
+      ...credit,
       customer_code: o.customer?.code ?? null,
       customer_name: o.customer?.legal_name ?? null,
       customer_phone: o.customer?.phone ?? null,
@@ -51,6 +57,56 @@ export class SalesService {
         description: i.description_snapshot,
       })),
     };
+  }
+
+  /**
+   * Credit invoices stay "Pending payment" until a supervisor confirms the
+   * funds. Once the expected date passes without confirmation — or the credit
+   * is cancelled — the order is flagged "Not received" / high priority.
+   */
+  private creditSummary(payments: SalesPayment[]) {
+    const today = new Date().toISOString().slice(0, 10);
+    const credits = payments.filter((p) => p.method === 'credit');
+    const overdue = credits.filter(
+      (p) => p.status === 'pending' && !!p.expected_date && p.expected_date < today,
+    );
+    const notReceived = credits.filter((p) => p.status === 'not_received' || p.status === 'cancelled');
+    const pending = credits.filter((p) => p.status === 'pending');
+
+    const sum = (rows: SalesPayment[]) => rows.reduce((s, r) => s + Number(r.amount), 0);
+    const payment_state: 'settled' | 'credit_pending' | 'not_received' =
+      notReceived.length || overdue.length
+        ? 'not_received'
+        : pending.length
+          ? 'credit_pending'
+          : 'settled';
+
+    return {
+      payment_state,
+      credit_pending_amount: money(sum(pending)),
+      credit_not_received_amount: money(sum(notReceived) + sum(overdue)),
+      credit_due_date: pending.map((p) => p.expected_date).filter(Boolean).sort()[0] ?? null,
+      high_priority: payment_state === 'not_received',
+    };
+  }
+
+  private async paymentsFor(orderIds: string[]) {
+    if (!orderIds.length) return new Map<string, SalesPayment[]>();
+    const rows = await this.payRepo.find({
+      where: { order_id: In(orderIds) },
+      order: { created_at: 'ASC' },
+    });
+    const map = new Map<string, SalesPayment[]>();
+    // Proof scans can be large — list responses only advertise their presence.
+    for (const r of rows) {
+      const light = {
+        ...r,
+        proof_file_data: null,
+        has_proof_file: !!r.proof_file_data,
+      } as SalesPayment;
+      map.set(r.order_id, [...(map.get(r.order_id) ?? []), light]);
+    }
+    return map;
   }
 
   private async nextOrderNo() {
@@ -138,13 +194,21 @@ export class SalesService {
       );
     }
     const rows = await qb.getMany();
-    return rows.map((r) => this.toDto(r));
+    const payments = await this.paymentsFor(rows.map((r) => r.id));
+    return rows.map((r) => this.toDto(r, payments.get(r.id) ?? []));
   }
 
   async findOne(id: string) {
     const o = await this.repo.findOne({ where: { id, deleted_at: IsNull() } });
     if (!o) throw new NotFoundException('Sales order not found');
-    return this.toDto(o);
+    const payments = await this.payRepo.find({
+      where: { order_id: o.id },
+      order: { created_at: 'ASC' },
+    });
+    return this.toDto(
+      o,
+      payments.map((p) => ({ ...p, proof_file_data: null, has_proof_file: !!p.proof_file_data }) as SalesPayment),
+    );
   }
 
   async create(dto: CreateSalesOrderDto, actor: string) {
@@ -308,25 +372,119 @@ export class SalesService {
     return renderSalesDocumentHtml(doc, order);
   }
 
-  /** Partial settlement without advancing the lifecycle. */
-  async recordPayment(id: string, amount: number, actor: string) {
+  /** Payments recorded against an order — cash, bank transfer or credit. */
+  async payments(orderId: string) {
+    return this.payRepo.find({ where: { order_id: orderId }, order: { created_at: 'ASC' } });
+  }
+
+  /**
+   * Partial settlement without advancing the lifecycle. Cash and bank
+   * transfers settle straight away; credit is parked until confirmed.
+   */
+  async recordPayment(id: string, dto: RecordSalesPaymentDto, actor: string) {
     const order = await this.repo.findOne({ where: { id, deleted_at: IsNull() } });
     if (!order) throw new NotFoundException('Sales order not found');
+    const amount = Number(dto.amount);
     if (!(amount > 0)) throw new BadRequestException('Enter an amount greater than zero.');
     if (order.status === 'cancelled' || order.status === 'draft')
       throw new BadRequestException('Confirm the order before recording payments.');
 
-    const paid = Number(order.amount_paid) + amount;
-    if (paid > Number(order.total_amount) + 0.009)
+    const committed = await this.committedAmount(id);
+    if (committed + amount > Number(order.total_amount) + 0.009)
       throw new BadRequestException('That payment exceeds the order total.');
+
+    const isCredit = dto.method === 'credit';
+    let expected = dto.expected_date ?? null;
+    if (isCredit) {
+      if (!dto.credit_days && !expected)
+        throw new BadRequestException('Enter the number of days until the cash is expected.');
+      if (!expected && dto.credit_days) {
+        const d = new Date();
+        d.setDate(d.getDate() + dto.credit_days);
+        expected = d.toISOString().slice(0, 10);
+      }
+    }
+
+    const payment = await this.payRepo.save(
+      this.payRepo.create({
+        order_id: id,
+        amount: money(amount),
+        method: dto.method,
+        status: isCredit ? 'pending' : 'received',
+        proof_doc_no: dto.proof_doc_no?.trim() || null,
+        proof_file_name: dto.proof_file_name ?? null,
+        proof_file_data: dto.proof_file_data ?? null,
+        bank_reference: dto.bank_reference?.trim() || null,
+        credit_reference: dto.credit_reference?.trim() || null,
+        credit_days: dto.credit_days ?? null,
+        expected_date: expected,
+        confirmed_at: isCredit ? null : new Date(),
+        confirmed_by: isCredit ? null : actor,
+        note: dto.note?.trim() || null,
+        created_by: actor,
+      }),
+    );
+
+    if (!isCredit) await this.applySettlement(order, amount, actor);
+    else {
+      order.updated_by = actor;
+      await this.repo.save(order);
+    }
+    return { payment, order: await this.findOne(id) };
+  }
+
+  /** Money already received or awaiting credit confirmation. */
+  private async committedAmount(orderId: string) {
+    const rows = await this.payRepo.find({ where: { order_id: orderId } });
+    return rows
+      .filter((r) => r.status === 'received' || r.status === 'pending')
+      .reduce((s, r) => s + Number(r.amount), 0);
+  }
+
+  private async applySettlement(order: SalesOrder, amount: number, actor: string) {
+    const paid = Number(order.amount_paid) + amount;
     order.amount_paid = money(paid);
-    if (paid + 0.009 >= Number(order.total_amount)) {
+    if (paid + 0.009 >= Number(order.total_amount) && order.status === 'invoiced') {
       order.status = 'paid';
       order.paid_at = new Date();
     }
     order.updated_by = actor;
     await this.repo.save(order);
-    return this.findOne(id);
+  }
+
+  /**
+   * Supervisor decision on a credit line: `received` books the cash,
+   * `not_received` (or cancellation) flags the order as high priority.
+   */
+  async decideCredit(
+    orderId: string,
+    paymentId: string,
+    decision: 'received' | 'not_received' | 'cancelled',
+    actor: string,
+    note?: string,
+  ) {
+    const payment = await this.payRepo.findOne({ where: { id: paymentId, order_id: orderId } });
+    if (!payment) throw new NotFoundException('Payment not found');
+    if (payment.method !== 'credit')
+      throw new BadRequestException('Only credit payments need confirmation.');
+    if (payment.status !== 'pending')
+      throw new BadRequestException(`This credit is already "${payment.status}".`);
+
+    const order = await this.repo.findOne({ where: { id: orderId, deleted_at: IsNull() } });
+    if (!order) throw new NotFoundException('Sales order not found');
+
+    payment.status = decision;
+    payment.confirmed_at = new Date();
+    payment.confirmed_by = actor;
+    if (note?.trim()) payment.note = note.trim();
+    await this.payRepo.save(payment);
+
+    if (decision === 'received') await this.applySettlement(order, Number(payment.amount), actor);
+    else {
+      order.updated_by = actor;
+      await this.repo.save(order);
+    }
+    return this.findOne(orderId);
   }
 
   async remove(id: string, actor: string) {

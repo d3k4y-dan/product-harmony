@@ -4,6 +4,8 @@ import type {
   SalesOrder,
   SalesOrderInput,
   SalesOrderStatus,
+  SalesPayment,
+  SalesPaymentInput,
 } from '../types/sales';
 
 export const salesService = {
@@ -30,8 +32,28 @@ export const salesService = {
     const { data } = await api.post<SalesOrder>(`/sales/${id}/status`, body);
     return data;
   },
-  async recordPayment(id: string, amount: number) {
-    const { data } = await api.post<SalesOrder>(`/sales/${id}/payments`, { amount });
+  async recordPayment(id: string, input: SalesPaymentInput) {
+    const { data } = await api.post<{ payment: SalesPayment; order: SalesOrder }>(
+      `/sales/${id}/payments`,
+      input,
+    );
+    return data;
+  },
+  async payments(id: string) {
+    const { data } = await api.get<SalesPayment[]>(`/sales/${id}/payments`);
+    return data;
+  },
+  /** Supervisor decision on a credit line. */
+  async decideCredit(
+    id: string,
+    paymentId: string,
+    decision: 'confirm' | 'not-received' | 'cancel',
+    note?: string,
+  ) {
+    const { data } = await api.post<SalesOrder>(
+      `/sales/${id}/payments/${paymentId}/${decision}`,
+      { note },
+    );
     return data;
   },
   /** System-issued delivery orders / invoices for an order. */
@@ -39,17 +61,16 @@ export const salesService = {
     const { data } = await api.get<SalesDocument[]>(`/sales/${id}/documents`);
     return data;
   },
-  /** Streams the printable HTML through an authenticated fetch, then opens it. */
-  async openDocument(id: string, docId: string) {
+  /**
+   * Fetches the printable HTML so it can be shown in the in-app preview modal —
+   * never a new browser tab (pop-up blockers swallow those).
+   */
+  async documentHtml(id: string, docId: string) {
     const res = await fetch(`${api.defaults.baseURL}/sales/${id}/documents/${docId}/print`, {
       headers: { Authorization: `Bearer ${getToken() ?? ''}` },
     });
     if (!res.ok) throw new Error('Could not open that document');
-    const html = await res.text();
-    const win = window.open('', '_blank', 'noopener');
-    if (!win) throw new Error('Allow pop-ups to view the document');
-    win.document.write(html);
-    win.document.close();
+    return res.text();
   },
 
   async remove(id: string) {
