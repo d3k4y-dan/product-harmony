@@ -108,7 +108,7 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
       }
 
       setActiveStage(null);
-      stockDocumentsService.openPrint(document.id);
+      setPreviewDoc({ id: document.id, label: document.doc_number });
     } catch (e: unknown) {
       const msg =
         (e as { userMessage?: string }).userMessage ??
@@ -250,7 +250,7 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
                   )}
                   <button
                     className="btn-ghost !py-1 !px-2 text-xs"
-                    onClick={() => stockDocumentsService.openPrint(d.id)}
+                    onClick={() => setPreviewDoc({ id: d.id, label: d.doc_number })}
                   >
                     Open / Print
                   </button>

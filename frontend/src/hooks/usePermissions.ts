@@ -27,6 +27,7 @@ export function usePermissions() {
     canDeleteCustomers: has('admin', 'manager'),
     canWriteSales: has('admin', 'manager', 'sales'),
     canDeleteSales: has('admin', 'manager'),
+    canConfirmCredit: has('admin', 'manager', 'supervisor'),
     canManageUsers: has('admin', 'manager'),
     canApproveLeave: has('admin', 'manager', 'supervisor'),
     canFinalApproveLeave: has('admin', 'manager'),
