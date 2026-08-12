@@ -20,6 +20,7 @@ import { Roles } from '../auth/roles.decorator';
 import { SalesService } from './sales.service';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto';
 import { ChangeSalesStatusDto, UpdateSalesOrderDto } from './dto/update-sales-order.dto';
+import { DecideCreditDto, RecordSalesPaymentDto } from './dto/record-sales-payment.dto';
 
 interface AuthedRequest {
   user: { id: string; email: string; name: string };
@@ -90,14 +91,54 @@ export class SalesController {
     return this.service.changeStatus(id, dto, req.user.email);
   }
 
+  @Get(':id/payments')
+  paymentsList(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.service.payments(id);
+  }
+
   @Post(':id/payments')
   @Roles('admin', 'manager', 'sales')
   pay(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() body: { amount: number },
+    @Body() dto: RecordSalesPaymentDto,
     @Req() req: AuthedRequest,
   ) {
-    return this.service.recordPayment(id, Number(body?.amount), req.user.email);
+    return this.service.recordPayment(id, dto, req.user.email);
+  }
+
+  /** Supervisor sign-off that credit funds actually arrived. */
+  @Post(':id/payments/:paymentId/confirm')
+  @Roles('admin', 'manager', 'supervisor')
+  confirmCredit(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('paymentId', new ParseUUIDPipe()) paymentId: string,
+    @Body() dto: DecideCreditDto,
+    @Req() req: AuthedRequest,
+  ) {
+    return this.service.decideCredit(id, paymentId, 'received', req.user.email, dto?.note);
+  }
+
+  /** Funds never arrived — flags the order as high priority. */
+  @Post(':id/payments/:paymentId/not-received')
+  @Roles('admin', 'manager', 'supervisor')
+  notReceived(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('paymentId', new ParseUUIDPipe()) paymentId: string,
+    @Body() dto: DecideCreditDto,
+    @Req() req: AuthedRequest,
+  ) {
+    return this.service.decideCredit(id, paymentId, 'not_received', req.user.email, dto?.note);
+  }
+
+  @Post(':id/payments/:paymentId/cancel')
+  @Roles('admin', 'manager', 'supervisor', 'sales')
+  cancelCredit(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('paymentId', new ParseUUIDPipe()) paymentId: string,
+    @Body() dto: DecideCreditDto,
+    @Req() req: AuthedRequest,
+  ) {
+    return this.service.decideCredit(id, paymentId, 'cancelled', req.user.email, dto?.note);
   }
 
   @Delete(':id')
