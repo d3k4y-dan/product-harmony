@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { stockService } from '../services/stock.service';
-import { stockDocumentsService } from '../services/stockDocuments.service';
+import { stockDocumentsService, documentPrintUrl } from '../services/stockDocuments.service';
+import { DocumentPreviewModal } from '../components/DocumentPreviewModal';
 import { productsService } from '../services/products.service';
 import { vendorsService } from '../services/vendors.service';
 import { useMasterData } from '../hooks/useMasterData';
@@ -27,6 +28,7 @@ export function StockPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{ id: string; label: string } | null>(null);
   const [statusFilter, setStatusFilter] = useState<'' | StockStatus>('');
   const [productFilter, setProductFilter] = useState<string>('');
   const [search, setSearch] = useState('');
@@ -317,10 +319,18 @@ export function StockPage() {
           onSubmit={async (input) => {
             const { po_document } = await stockService.create(input);
             setModalOpen(false);
-            // Immediately open the auto-generated first document for print/download.
-            stockDocumentsService.openPrint(po_document.id);
+            // Immediately preview the auto-generated first document in-app.
+            setPreviewDoc({ id: po_document.id, label: po_document.doc_number });
             refresh();
           }}
+        />
+      )}
+
+      {previewDoc && (
+        <DocumentPreviewModal
+          title={previewDoc.label}
+          url={documentPrintUrl(previewDoc.id)}
+          onClose={() => setPreviewDoc(null)}
         />
       )}
 
