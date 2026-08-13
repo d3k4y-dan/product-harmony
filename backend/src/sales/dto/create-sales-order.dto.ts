@@ -39,7 +39,13 @@ export class SalesOrderItemDto {
   @Min(0)
   unit_price?: number;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'Line discount as a percentage of the gross line value' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  discount_percent?: number;
+
+  @ApiPropertyOptional({ description: 'Deprecated — use discount_percent' })
   @IsOptional()
   @IsNumber()
   @Min(0)

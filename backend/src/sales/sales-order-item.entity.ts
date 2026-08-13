@@ -60,6 +60,10 @@ export class SalesOrderItem {
   @Column({ name: 'unit_cost_snapshot', type: 'decimal', precision: 12, scale: 2, default: '0.00' })
   unit_cost_snapshot!: string;
 
+  /** Discount is captured as a percentage of the gross line value. */
+  @Column({ name: 'discount_percent', type: 'decimal', precision: 5, scale: 2, default: '0.00' })
+  discount_percent!: string;
+
   @Column({ name: 'discount_amount', type: 'decimal', precision: 12, scale: 2, default: '0.00' })
   discount_amount!: string;
 
