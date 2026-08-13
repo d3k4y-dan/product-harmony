@@ -651,6 +651,195 @@ export class DashboardService {
       products_by_department,
       stage_durations,
       sales,
+      hr: await this.hrSection(days),
+    };
+  }
+
+  /**
+   * People analytics: headcount, live attendance, leave pipeline and the
+   * payroll that still has to be paid out — the figures an ERP HR tile shows.
+   */
+  private async hrSection(days: number) {
+    const now = new Date();
+    const since = new Date(now.getTime() - days * MS_DAY);
+    const today = dayKey(now);
+    const period = monthKey(now);
+
+    const [employees, attendance, leaves, payslips] = await Promise.all([
+      this.employeeRepo.find({ relations: ['department'] }),
+      this.attendanceRepo.find(),
+      this.leaveRepo.find(),
+      this.payslipRepo.find(),
+    ]);
+
+    const active = employees.filter((e) => e.employment_status === 'active');
+    const inPeriod = attendance.filter((a) => a.work_date >= dayKey(since));
+    const todays = attendance.filter((a) => a.work_date === today);
+    const countBy = <T>(rows: T[], pick: (r: T) => string) => {
+      const m = new Map<string, number>();
+      for (const r of rows) m.set(pick(r), (m.get(pick(r)) ?? 0) + 1);
+      return m;
+    };
+
+    const todayCounts = countBy(todays, (a) => a.status);
+    const presentToday =
+      (todayCounts.get('present') ?? 0) + (todayCounts.get('late') ?? 0) + (todayCounts.get('half_day') ?? 0);
+    const onLeaveToday = (todayCounts.get('leave') ?? 0) + (todayCounts.get('sick_leave') ?? 0);
+
+    const periodCounts = countBy(inPeriod, (a) => a.status);
+    const periodPresent =
+      (periodCounts.get('present') ?? 0) + (periodCounts.get('late') ?? 0) + (periodCounts.get('half_day') ?? 0);
+    const attendance_rate = inPeriod.length ? round2((periodPresent / inPeriod.length) * 100) : 0;
+
+    // Daily attendance trend over the window.
+    const dayMap = new Map<string, { present: number; absent: number; leave: number; late: number }>();
+    for (let i = days - 1; i >= 0; i--) {
+      dayMap.set(dayKey(new Date(now.getTime() - i * MS_DAY)), {
+        present: 0,
+        absent: 0,
+        leave: 0,
+        late: 0,
+      });
+    }
+    for (const a of inPeriod) {
+      const e = dayMap.get(a.work_date);
+      if (!e) continue;
+      if (a.status === 'present' || a.status === 'half_day') e.present += 1;
+      else if (a.status === 'late') {
+        e.present += 1;
+        e.late += 1;
+      } else if (a.status === 'absent') e.absent += 1;
+      else if (a.status === 'leave' || a.status === 'sick_leave') e.leave += 1;
+    }
+    const daily_attendance = [...dayMap.entries()].map(([date, v]) => ({
+      date,
+      label: date.slice(5),
+      ...v,
+    }));
+
+    // Leave pipeline.
+    const liveLeave = leaves.filter((l) => l.status.startsWith('pending'));
+    const approvedLeave = leaves.filter((l) => l.status === 'approved');
+    const onLeaveNow = approvedLeave.filter((l) => l.from_date <= today && l.to_date >= today);
+    const upcomingLeave = approvedLeave
+      .filter((l) => l.from_date > today)
+      .sort((a, b) => a.from_date.localeCompare(b.from_date))
+      .slice(0, 10)
+      .map((l) => ({
+        id: l.id,
+        employee_name: l.employee
+          ? `${l.employee.first_name} ${l.employee.last_name}`.trim()
+          : '—',
+        leave_type: l.leave_type,
+        from_date: l.from_date,
+        to_date: l.to_date,
+        days: Number(l.days),
+      }));
+
+    const leave_by_type = [...countBy(approvedLeave, (l) => l.leave_type).entries()].map(
+      ([label, count]) => ({ label, count }),
+    );
+
+    const pending_leave_requests = liveLeave
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 10)
+      .map((l) => ({
+        id: l.id,
+        employee_name: l.employee
+          ? `${l.employee.first_name} ${l.employee.last_name}`.trim()
+          : '—',
+        leave_type: l.leave_type,
+        from_date: l.from_date,
+        to_date: l.to_date,
+        days: Number(l.days),
+        status: l.status,
+      }));
+
+    // Payroll.
+    const periodSlips = payslips.filter((p) => p.period === period);
+    const unpaidSlips = payslips.filter((p) => p.status === 'draft' || p.status === 'approved');
+    const payroll = {
+      period,
+      generated_this_period: periodSlips.length,
+      pending_generation: Math.max(active.length - periodSlips.length, 0),
+      draft: payslips.filter((p) => p.status === 'draft').length,
+      approved: payslips.filter((p) => p.status === 'approved').length,
+      paid: payslips.filter((p) => p.status === 'paid').length,
+      pending_amount: round2(unpaidSlips.reduce((s, p) => s + Number(p.net_pay), 0)),
+      paid_amount: round2(
+        payslips
+          .filter((p) => p.status === 'paid' && p.period === period)
+          .reduce((s, p) => s + Number(p.net_pay), 0),
+      ),
+      monthly_salary_cost: round2(
+        active.reduce(
+          (s, e) =>
+            s +
+            Number(e.basic_salary ?? 0) +
+            Number(e.housing_allowance ?? 0) +
+            Number((e as unknown as { transport_allowance?: string }).transport_allowance ?? 0) +
+            Number(e.other_allowance ?? 0),
+          0,
+        ),
+      ),
+    };
+
+    const headcount_by_department = [
+      ...countBy(active, (e) => e.department?.name ?? 'Unassigned').entries(),
+    ]
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count);
+
+    // Individual attendance leaderboard for the window.
+    const perEmployee = new Map<string, { name: string; present: number; absent: number; late: number; leave: number }>();
+    for (const a of inPeriod) {
+      const key = a.employee_id;
+      const e =
+        perEmployee.get(key) ??
+        {
+          name: a.employee ? `${a.employee.first_name} ${a.employee.last_name}`.trim() : '—',
+          present: 0,
+          absent: 0,
+          late: 0,
+          leave: 0,
+        };
+      if (a.status === 'present' || a.status === 'half_day') e.present += 1;
+      else if (a.status === 'late') {
+        e.present += 1;
+        e.late += 1;
+      } else if (a.status === 'absent') e.absent += 1;
+      else if (a.status === 'leave' || a.status === 'sick_leave') e.leave += 1;
+      perEmployee.set(key, e);
+    }
+    const attendance_records = [...perEmployee.values()]
+      .map((e) => ({
+        ...e,
+        rate: round2(
+          ((e.present) / Math.max(e.present + e.absent + e.leave, 1)) * 100,
+        ),
+      }))
+      .sort((a, b) => b.rate - a.rate)
+      .slice(0, 10);
+
+    return {
+      kpis: {
+        headcount: employees.length,
+        active_employees: active.length,
+        present_today: presentToday,
+        absent_today: todayCounts.get('absent') ?? 0,
+        late_today: todayCounts.get('late') ?? 0,
+        on_leave_today: Math.max(onLeaveToday, onLeaveNow.length),
+        attendance_rate,
+        pending_leave: liveLeave.length,
+        records_period: inPeriod.length,
+      },
+      daily_attendance,
+      attendance_records,
+      leave_by_type,
+      pending_leave_requests,
+      upcoming_leave: upcomingLeave,
+      headcount_by_department,
+      payroll,
     };
   }
 }
