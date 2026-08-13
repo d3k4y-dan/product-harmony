@@ -59,6 +59,10 @@ export class DashboardService {
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     @InjectRepository(SalesOrder) private readonly salesRepo: Repository<SalesOrder>,
     @InjectRepository(Customer) private readonly customerRepo: Repository<Customer>,
+    @InjectRepository(EmployeeProfile) private readonly employeeRepo: Repository<EmployeeProfile>,
+    @InjectRepository(Attendance) private readonly attendanceRepo: Repository<Attendance>,
+    @InjectRepository(LeaveRequest) private readonly leaveRepo: Repository<LeaveRequest>,
+    @InjectRepository(Payslip) private readonly payslipRepo: Repository<Payslip>,
   ) {}
 
   async overview(days = 30) {
