@@ -16,6 +16,11 @@ function money(amount: unknown, currency?: string | null): string {
   return currency ? `${formatted} ${currency}` : formatted;
 }
 
+function pct(value: unknown): string {
+  const n = Number(value ?? 0);
+  return `${(Number.isNaN(n) ? 0 : n).toFixed(2)}%`;
+}
+
 function row(k: string, v: unknown) {
   return `<tr><th style="text-align:left;padding:6px 12px;background:#f7f2e7;color:#5a4632;width:220px">${esc(
     k,
