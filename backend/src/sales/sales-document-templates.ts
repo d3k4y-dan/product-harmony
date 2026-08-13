@@ -28,8 +28,15 @@ interface DocLine {
   qty?: string | number | null;
   uom_code?: string | null;
   unit_price?: string | number | null;
+  discount_percent?: string | number | null;
   discount_amount?: string | number | null;
   line_total?: string | number | null;
+}
+
+interface DocPayment {
+  amount?: string | number | null;
+  method?: string | null;
+  status?: string | null;
 }
 
 interface DocOrder {
@@ -40,6 +47,8 @@ interface DocOrder {
   customer_name?: string | null;
   customer_code?: string | null;
   customer_phone?: string | null;
+  customer_vat_number?: string | null;
+  company_vat_number?: string | null;
   currency_code?: string | null;
   subtotal: string;
   vat_rate: string;
@@ -48,6 +57,7 @@ interface DocOrder {
   amount_paid: string;
   notes?: string | null;
   items: DocLine[];
+  payments?: DocPayment[];
 }
 
 /**

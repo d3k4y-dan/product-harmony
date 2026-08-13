@@ -47,6 +47,8 @@ export class SalesService {
       customer_code: o.customer?.code ?? null,
       customer_name: o.customer?.legal_name ?? null,
       customer_phone: o.customer?.phone ?? null,
+      customer_vat_number: o.customer?.vat_number ?? null,
+      company_vat_number: process.env.COMPANY_VAT_NUMBER ?? null,
       currency_code: o.currency?.code ?? null,
       currency_symbol: o.currency?.symbol ?? null,
       outstanding_amount: money(Math.max(outstanding, 0)),
