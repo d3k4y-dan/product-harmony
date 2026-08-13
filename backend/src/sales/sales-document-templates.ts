@@ -78,7 +78,11 @@ export function renderSalesDocumentHtml(doc: SalesDocument, order: DocOrder): st
         ${
           isInvoice
             ? `<td style="padding:6px 12px;border-bottom:1px solid #eee">${money(i.unit_price, cur)}</td>
-               <td style="padding:6px 12px;border-bottom:1px solid #eee">${money(i.discount_amount, cur)}</td>
+               <td style="padding:6px 12px;border-bottom:1px solid #eee">${pct(i.discount_percent)}${
+                 Number(i.discount_amount ?? 0)
+                   ? `<div style="color:#7a6a58;font-size:12px">${money(i.discount_amount, cur)}</div>`
+                   : ''
+               }</td>
                <td style="padding:6px 12px;border-bottom:1px solid #eee">${money(i.line_total, cur)}</td>`
             : ''
         }
@@ -86,13 +90,17 @@ export function renderSalesDocumentHtml(doc: SalesDocument, order: DocOrder): st
     )
     .join('');
 
+  const paid = Number(order.amount_paid ?? 0);
+  const balance = Number(order.total_amount) - paid;
+  const settled = (order.payments ?? []).filter((p) => p.status === 'received');
+
   const totals = isInvoice
-    ? `<table style="margin-top:16px;width:320px;margin-left:auto;border-collapse:collapse">
-        ${row('Subtotal', money(order.subtotal, cur))}
+    ? `<table style="margin-top:16px;width:340px;margin-left:auto;border-collapse:collapse">
+        ${row('Subtotal (after discount)', money(order.subtotal, cur))}
         ${row(`VAT (${order.vat_rate}%)`, money(order.vat_amount, cur))}
         ${row('Total', money(order.total_amount, cur))}
-        ${row('Paid', money(order.amount_paid, cur))}
-        ${row('Outstanding', money(Number(order.total_amount) - Number(order.amount_paid), cur))}
+        ${row(`Total paid${settled.length ? ` (${settled.length} payment${settled.length === 1 ? '' : 's'})` : ''}`, money(paid, cur))}
+        ${row('Remaining balance', money(Math.max(balance, 0), cur))}
       </table>`
     : '';
 
@@ -106,6 +114,7 @@ export function renderSalesDocumentHtml(doc: SalesDocument, order: DocOrder): st
     <div style="text-align:right;color:#7a6a58;font-size:13px">
       <div>Issued ${esc(new Date(doc.issued_at).toLocaleString())}</div>
       <div>${esc(doc.issued_by ?? '')}</div>
+      ${isInvoice && order.company_vat_number ? `<div>Company VAT: ${esc(order.company_vat_number)}</div>` : ''}
     </div>
   </div>
 
@@ -115,6 +124,8 @@ export function renderSalesDocumentHtml(doc: SalesDocument, order: DocOrder): st
     ${isInvoice ? row('Invoice no', order.invoice_no) : row('Expected delivery', order.expected_delivery_date)}
     ${row('Customer', `${order.customer_name ?? ''} ${order.customer_code ? `(${order.customer_code})` : ''}`)}
     ${row('Phone', order.customer_phone)}
+    ${isInvoice ? row('Customer VAT number', order.customer_vat_number) : ''}
+    ${isInvoice ? row('Company VAT number', order.company_vat_number) : ''}
     ${order.notes ? row('Notes', order.notes) : ''}
   </table>
 
@@ -122,7 +133,7 @@ export function renderSalesDocumentHtml(doc: SalesDocument, order: DocOrder): st
     <thead><tr style="background:#f7f2e7;color:#5a4632;text-align:left">
       <th style="padding:8px 12px">Product</th>
       <th style="padding:8px 12px">Qty</th>
-      ${isInvoice ? '<th style="padding:8px 12px">Unit price</th><th style="padding:8px 12px">Discount</th><th style="padding:8px 12px">Line total</th>' : ''}
+      ${isInvoice ? '<th style="padding:8px 12px">Unit price</th><th style="padding:8px 12px">Discount %</th><th style="padding:8px 12px">Line total</th>' : ''}
     </tr></thead>
     <tbody>${lines}</tbody>
   </table>
