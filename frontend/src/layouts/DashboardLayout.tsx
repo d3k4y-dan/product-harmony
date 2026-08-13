@@ -26,7 +26,7 @@ type Group = { title: string; items: Item[] };
 
 export function DashboardLayout() {
   const { user, logout } = useAuth();
-  const { canManageUsers } = usePermissions();
+  const { canManageUsers, canConfigureLeave } = usePermissions();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -63,9 +63,20 @@ export function DashboardLayout() {
       items: [
         { to: '/my-profile', label: 'My profile', icon: IconIdCard },
         { to: '/my-attendance', label: 'Check in / out', icon: IconClock },
-        { to: '/leave', label: 'Leave', icon: IconCalendar },
+        { to: '/leave', label: 'Leave', icon: IconCalendar, end: true },
       ],
     },
+
+    ...(canConfigureLeave && !canManageUsers
+      ? [
+          {
+            title: 'People',
+            items: [
+              { to: '/leave/settings', label: 'Leave settings', icon: IconShield },
+            ],
+          },
+        ]
+      : []),
 
     ...(canManageUsers
       ? [
@@ -74,12 +85,13 @@ export function DashboardLayout() {
             items: [
               { to: '/employees', label: 'Employees', icon: IconIdCard },
               { to: '/attendance', label: 'Attendance', icon: IconClock },
+              { to: '/leave/settings', label: 'Leave settings', icon: IconShield },
             ],
           },
           {
             title: 'Finance',
             items: [
-              { to: '/payroll', label: 'Payroll', icon: IconWallet },
+              { to: '/payroll', label: 'Payroll', icon: IconWallet, end: true },
               { to: '/payroll/settings', label: 'Payroll settings', icon: IconShield },
             ],
           },

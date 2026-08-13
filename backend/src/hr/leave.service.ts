@@ -81,6 +81,55 @@ export class LeaveService implements OnModuleInit {
     return this.policyRepo.find({ order: { role_id: 'ASC', leave_type: 'ASC' } });
   }
 
+  /** Employees holding a role, resolved through their login account. */
+  private employeesForRole(roleId: string) {
+    return this.empRepo
+      .createQueryBuilder('e')
+      .leftJoinAndSelect('e.user', 'user')
+      .where('user.role_id = :roleId', { roleId })
+      .getMany();
+  }
+
+  /**
+   * How much of each entitlement is already committed. Lowering a policy below
+   * the highest committed figure is allowed but converts the excess to unpaid
+   * leave, so the UI can warn before saving.
+   */
+  async policyUsage() {
+    const policies = await this.listPolicies();
+    const out: {
+      role_id: string;
+      leave_type: LeaveType;
+      max_used: number;
+      employees_affected_at: number;
+      employees: { employee_id: string; employee_name: string; used: number }[];
+    }[] = [];
+
+    for (const p of policies) {
+      const employees = await this.employeesForRole(p.role_id);
+      const rows: { employee_id: string; employee_name: string; used: number }[] = [];
+      for (const emp of employees) {
+        const balance = (await this.balances(emp.id)).find((b) => b.leave_type === p.leave_type);
+        const used = Number(balance?.used ?? 0);
+        if (used > 0)
+          rows.push({
+            employee_id: emp.id,
+            employee_name: `${emp.first_name} ${emp.last_name}`.trim(),
+            used,
+          });
+      }
+      rows.sort((a, b) => b.used - a.used);
+      out.push({
+        role_id: p.role_id,
+        leave_type: p.leave_type,
+        max_used: rows[0]?.used ?? 0,
+        employees_affected_at: rows.length,
+        employees: rows.slice(0, 10),
+      });
+    }
+    return out;
+  }
+
   async updatePolicy(dto: UpdateLeavePolicyDto, actor: string) {
     const policy = await this.policyRepo.findOne({
       where: { role_id: dto.role_id, leave_type: dto.leave_type },
@@ -89,7 +138,54 @@ export class LeaveService implements OnModuleInit {
     policy.entitlement = dto.entitlement.toFixed(2);
     if (dto.period_unit) policy.period_unit = dto.period_unit;
     policy.updated_by = actor;
-    return this.policyRepo.save(policy);
+    const saved = await this.policyRepo.save(policy);
+
+    // Already-taken leave is never revoked. Instead the days that no longer fit
+    // inside the (possibly lower) entitlement are re-marked as unpaid, and days
+    // that now fit again become paid.
+    const adjusted = await this.reconcile(dto.role_id, dto.leave_type, actor);
+    return { ...saved, adjusted_requests: adjusted };
+  }
+
+  /** Re-splits paid / unpaid days for every live request under a role policy. */
+  private async reconcile(roleId: string, leaveType: LeaveType, actor: string) {
+    const employees = await this.employeesForRole(roleId);
+    let adjusted = 0;
+
+    for (const emp of employees) {
+      const requests = (
+        await this.repo.find({
+          where: { employee_id: emp.id, leave_type: leaveType },
+          order: { from_date: 'ASC', created_at: 'ASC' },
+        })
+      ).filter((r) => r.status === 'approved' || r.status.startsWith('pending'));
+
+      const policy = await this.policyRepo.findOne({
+        where: { role_id: roleId, leave_type: leaveType },
+      });
+      const entitlement = Number(policy?.entitlement ?? 0);
+      const unit = policy?.period_unit ?? 'year';
+
+      // Consume the entitlement chronologically inside each quota window.
+      const consumed = new Map<string, number>();
+      for (const r of requests) {
+        const key = unit === 'month' ? r.from_date.slice(0, 7) : r.from_date.slice(0, 4);
+        const already = consumed.get(key) ?? 0;
+        const units = Number(r.units);
+        const remaining = Math.max(0, entitlement - already);
+        const unpaidUnits = Math.max(0, units - remaining);
+        const unpaidDays =
+          leaveType === 'short' ? unpaidUnits * SHORT_LEAVE_DAY_FRACTION : unpaidUnits;
+        consumed.set(key, already + units);
+        if (Number(r.unpaid_days).toFixed(2) !== unpaidDays.toFixed(2)) {
+          r.unpaid_days = unpaidDays.toFixed(2);
+          r.updated_by = actor;
+          await this.repo.save(r);
+          adjusted += 1;
+        }
+      }
+    }
+    return adjusted;
   }
 
   // ---------------------------------------------------------------- balances

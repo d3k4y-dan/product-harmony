@@ -64,8 +64,15 @@ export class LeaveController {
     return this.service.listPolicies();
   }
 
+  /** Committed leave per role — used to warn before lowering an entitlement. */
+  @Get('policies/usage')
+  @Roles('admin', 'manager', 'supervisor')
+  policyUsage() {
+    return this.service.policyUsage();
+  }
+
   @Patch('policies')
-  @Roles('admin', 'manager')
+  @Roles('admin', 'manager', 'supervisor')
   updatePolicy(@Body() dto: UpdateLeavePolicyDto, @Req() req: AuthedRequest) {
     return this.service.updatePolicy(dto, req.user.name);
   }

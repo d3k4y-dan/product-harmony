@@ -77,6 +77,15 @@ export interface LeavePolicy {
   period_unit: 'month' | 'year';
 }
 
+/** Live consumption per role policy — drives the "cannot collide" warnings. */
+export interface LeavePolicyUsage {
+  role_id: string;
+  leave_type: LeaveType;
+  max_used: number;
+  employees_affected_at: number;
+  employees: { employee_id: string; employee_name: string; used: number }[];
+}
+
 export interface ApplyLeavePayload {
   employee_id?: string;
   leave_type: LeaveType;

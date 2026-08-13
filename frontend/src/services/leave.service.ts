@@ -3,6 +3,7 @@ import type {
   ApplyLeavePayload,
   LeaveBalance,
   LeavePolicy,
+  LeavePolicyUsage,
   LeaveRequestRow,
   LeaveType,
   PayrollSettings,
@@ -28,13 +29,20 @@ export const leaveService = {
     const { data } = await api.get<LeavePolicy[]>('/leaves/policies');
     return data;
   },
+  async policyUsage() {
+    const { data } = await api.get<LeavePolicyUsage[]>('/leaves/policies/usage');
+    return data;
+  },
   async updatePolicy(payload: {
     role_id: string;
     leave_type: LeaveType;
     entitlement: number;
     period_unit?: 'month' | 'year';
   }) {
-    const { data } = await api.patch<LeavePolicy>('/leaves/policies', payload);
+    const { data } = await api.patch<LeavePolicy & { adjusted_requests: number }>(
+      '/leaves/policies',
+      payload,
+    );
     return data;
   },
   async apply(payload: ApplyLeavePayload) {
