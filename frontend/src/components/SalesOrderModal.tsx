@@ -117,7 +117,7 @@ export function SalesOrderModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4">
+    <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-ink/50 p-4 backdrop-blur-sm">
       <div className="card w-full max-w-4xl my-4">
         <div className="flex items-center justify-between border-b border-brown-100 px-5 py-4">
           <div>

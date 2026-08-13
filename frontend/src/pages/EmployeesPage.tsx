@@ -530,7 +530,7 @@ export function EmployeesPage() {
       )}
 
       {modalOpen && (
-        <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-ink/40 p-4">
+        <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-ink/50 p-4 backdrop-blur-sm">
           <form
             onSubmit={onSubmit}
             className="card my-6 w-full max-w-3xl p-5 sm:p-6 space-y-5"
@@ -873,7 +873,7 @@ export function EmployeesPage() {
       )}
 
       {docsFor && (
-        <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-ink/40 p-4">
+        <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-ink/50 p-4 backdrop-blur-sm">
           <div className="card my-6 w-full max-w-2xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-xl text-ink">Documents — {docsFor.full_name}</h2>
