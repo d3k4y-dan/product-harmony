@@ -26,7 +26,7 @@ type Group = { title: string; items: Item[] };
 
 export function DashboardLayout() {
   const { user, logout } = useAuth();
-  const { canManageUsers } = usePermissions();
+  const { canManageUsers, canConfigureLeave } = usePermissions();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
