@@ -145,6 +145,24 @@ export function renderSalesDocumentHtml(doc: SalesDocument, order: DocOrder): st
 
   ${totals}
 
+  ${
+    isInvoice && settled.length
+      ? `<table style="margin-top:16px;width:100%;border-collapse:collapse;font-size:13px">
+          <thead><tr style="background:#f7f2e7;color:#5a4632;text-align:left">
+            <th style="padding:6px 12px">Payment</th><th style="padding:6px 12px">Method</th><th style="padding:6px 12px">Amount</th>
+          </tr></thead>
+          <tbody>${settled
+            .map(
+              (p, idx) =>
+                `<tr><td style="padding:6px 12px;border-bottom:1px solid #eee">#${idx + 1}</td><td style="padding:6px 12px;border-bottom:1px solid #eee">${esc(
+                  (p.method ?? '').replace(/_/g, ' '),
+                )}</td><td style="padding:6px 12px;border-bottom:1px solid #eee">${money(p.amount, cur)}</td></tr>`,
+            )
+            .join('')}</tbody>
+        </table>`
+      : ''
+  }
+
   <div style="margin-top:48px;display:flex;justify-content:space-between;color:#7a6a58;font-size:13px">
     <div>_____________________<br/>Issued by</div>
     <div>_____________________<br/>${isInvoice ? 'Customer acknowledgement' : 'Received by'}</div>
