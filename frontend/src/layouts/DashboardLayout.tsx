@@ -79,7 +79,7 @@ export function DashboardLayout() {
           {
             title: 'Finance',
             items: [
-              { to: '/payroll', label: 'Payroll', icon: IconWallet },
+              { to: '/payroll', label: 'Payroll', icon: IconWallet, end: true },
               { to: '/payroll/settings', label: 'Payroll settings', icon: IconShield },
             ],
           },
