@@ -1,4 +1,39 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+
+/**
+ * Full-viewport dim layer. Rendered straight into <body> through a portal so no
+ * ancestor (sticky headers, transformed panels) can clip it — that is what used
+ * to leave an undimmed strip across the top of the page.
+ */
+export function Overlay({
+  children,
+  align = 'start',
+  className = '',
+}: {
+  children: ReactNode;
+  align?: 'start' | 'center';
+  className?: string;
+}) {
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
+
+  return createPortal(
+    <div
+      className={`fixed inset-0 left-0 top-0 z-[100] h-[100dvh] w-screen overflow-y-auto bg-ink/50 p-4 backdrop-blur-sm ${
+        align === 'center' ? 'flex items-center justify-center' : 'flex items-start justify-center'
+      } ${className}`}
+    >
+      {children}
+    </div>,
+    document.body,
+  );
+}
 
 /**
  * Application-wide modal shell. Replaces browser pop-ups (window.open /
@@ -26,7 +61,7 @@ export function Modal({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 backdrop-blur-sm">
+    <Overlay>
       <div
         className={`card my-6 w-full ${wide ? 'max-w-5xl' : 'max-w-lg'} p-0 shadow-xl`}
         role="dialog"
@@ -46,7 +81,7 @@ export function Modal({
           <div className="flex justify-end gap-2 border-t border-brown-100 px-5 py-3">{footer}</div>
         )}
       </div>
-    </div>
+    </Overlay>
   );
 }
 
