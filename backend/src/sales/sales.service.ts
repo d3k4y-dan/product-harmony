@@ -145,8 +145,17 @@ export class SalesService {
       const p = byId.get(i.product_id);
       if (!p) throw new BadRequestException('Unknown product on one of the order lines');
       const unitPrice = i.unit_price ?? Number(p.sellingPrice);
-      const discount = i.discount_amount ?? 0;
-      const lineTotal = Math.max(i.qty * unitPrice - discount, 0);
+      const gross = i.qty * unitPrice;
+      // Discounts are percentage-based; a legacy amount is converted back to %.
+      const percent =
+        i.discount_percent !== undefined
+          ? i.discount_percent
+          : gross > 0 && i.discount_amount
+            ? (i.discount_amount / gross) * 100
+            : 0;
+      const boundedPercent = Math.min(Math.max(percent, 0), 100);
+      const discount = (gross * boundedPercent) / 100;
+      const lineTotal = Math.max(gross - discount, 0);
       return {
         product_id: p.id,
         stock_id: i.stock_id ?? null,
@@ -156,6 +165,7 @@ export class SalesService {
         uom_id: i.uom_id ?? p.base_uom_id ?? null,
         unit_price: money(unitPrice),
         unit_cost_snapshot: money(Number(p.buyingPrice ?? 0)),
+        discount_percent: boundedPercent.toFixed(2),
         discount_amount: money(discount),
         line_total: money(lineTotal),
       };
