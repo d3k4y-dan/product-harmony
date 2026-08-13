@@ -32,5 +32,7 @@ export function usePermissions() {
     canApproveLeave: has('admin', 'manager', 'supervisor'),
     canFinalApproveLeave: has('admin', 'manager'),
     canConfigurePayroll: has('admin', 'manager'),
+    /** Leave entitlement master data is editable by supervisors too. */
+    canConfigureLeave: has('admin', 'manager', 'supervisor'),
   };
 }
