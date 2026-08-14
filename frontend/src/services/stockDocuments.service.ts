@@ -17,10 +17,11 @@ export const stockDocumentsService = {
     docType: StockDocType,
     payload?: Record<string, unknown>,
     money?: { total_amount?: number; currency_code?: string },
+    skipReason?: string,
   ) {
     const { data } = await api.post<{ document: StockDocument; stock: Stock }>(
       `/stock/${stockId}/documents`,
-      { doc_type: docType, payload, ...money },
+      { doc_type: docType, payload, ...money, ...(skipReason ? { skip_reason: skipReason } : {}) },
     );
     return data;
   },

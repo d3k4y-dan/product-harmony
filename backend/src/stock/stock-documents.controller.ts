@@ -67,11 +67,31 @@ export class StockDocumentsController {
       });
       throw new ForbiddenException(message);
     }
+    // Lifecycle stages may be skipped out of order, but only by admin/manager and
+    // only with a recorded reason — the reason lands on the document and the audit log.
+    const skipReason = dto.skip_reason?.trim();
+    if (skipReason && req.user.role !== 'admin' && req.user.role !== 'manager') {
+      const message = 'Only an admin or manager can skip lifecycle stages';
+      await this.audit.log({
+        stock_id: id,
+        doc_type: dto.doc_type,
+        result: 'denied',
+        reason: message,
+        payload: dto.payload ?? null,
+        actor_email: req.user.email,
+        actor_role: req.user.role,
+      });
+      throw new ForbiddenException(message);
+    }
+    const payload = skipReason
+      ? { ...(dto.payload ?? {}), skip_reason: skipReason, skipped_by: req.user.email }
+      : dto.payload;
     try {
-      return await this.service.createForStock(id, dto.doc_type, dto.payload, req.user.email, {
+      return await this.service.createForStock(id, dto.doc_type, payload, req.user.email, {
         total_amount: dto.total_amount,
         currency_code: dto.currency_code,
         actor_role: req.user.role,
+        skipTransitionCheck: !!skipReason,
       });
     } catch (err) {
       await this.audit.log({

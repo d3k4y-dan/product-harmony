@@ -66,6 +66,8 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
   const [attachments, setAttachments] = useState<StockAttachment[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeStage, setActiveStage] = useState<StockDocType | null>(null);
+  // Admin/manager may jump ahead in the lifecycle — a reason is mandatory and recorded.
+  const [skipping, setSkipping] = useState(false);
   const [current, setCurrent] = useState<Stock>(stock);
   const [err, setErr] = useState<string | null>(null);
   // Documents preview inside the app — never a blocked browser pop-up.
@@ -91,6 +93,7 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
     payload: Record<string, unknown>,
     money: { total_amount?: number; currency_code?: string },
     file: File | null,
+    skipReason?: string,
   ) => {
     setErr(null);
     try {
@@ -99,6 +102,7 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
         docType,
         payload,
         money,
+        skipReason,
       );
       setDocs((d) => [...d, document]);
       setCurrent(updated);
@@ -111,6 +115,7 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
       }
 
       setActiveStage(null);
+      setSkipping(false);
       setPreviewDoc({ id: document.id, label: document.doc_number });
     } catch (e: unknown) {
       const msg =
@@ -121,8 +126,22 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
     }
   };
 
+  const isSuper = role === 'admin' || role === 'manager';
   const canGenerate = (docType: StockDocType) =>
     DOC_ALLOWED_FROM[docType].includes(current.status) && canRunStage(role, docType);
+  /** Out-of-order stages an admin/manager may force through with a recorded reason. */
+  const canSkipTo = (docType: StockDocType) =>
+    isSuper && !generatedTypes.has(docType) && !canGenerate(docType);
+
+  const openStage = (stage: StockDocType) => {
+    if (canGenerate(stage)) {
+      setSkipping(false);
+      setActiveStage(stage);
+    } else if (canSkipTo(stage)) {
+      setSkipping(true);
+      setActiveStage(stage);
+    }
+  };
 
   const buyCur = current.buying_currency_code ?? null;
   const totalBuyingValue =
@@ -171,20 +190,28 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
             {STAGE_ORDER.map((stage, i) => {
               const done = generatedTypes.has(stage);
               const allowed = canGenerate(stage);
+              const skippable = canSkipTo(stage);
               return (
                 <div key={stage} className="flex items-center gap-2">
                   <button
-                    disabled={!allowed && !done}
-                    onClick={() => allowed && setActiveStage(stage)}
+                    disabled={!allowed && !done && !skippable}
+                    onClick={() => openStage(stage)}
+                    title={
+                      skippable
+                        ? 'Out of sequence — admins and managers can skip ahead with a recorded reason'
+                        : undefined
+                    }
                     className={`text-xs px-3 py-2 rounded-lg border transition-colors ${
                       done
                         ? 'bg-forest-50 text-forest-500 border-forest-100'
                         : allowed
                           ? 'bg-gold-50 text-ink border-gold-200 hover:bg-gold-100'
-                          : 'bg-paper-warm text-brown-400 border-brown-100 cursor-not-allowed'
+                          : skippable
+                            ? 'bg-paper-warm text-brown-500 border-dashed border-brown-300 hover:bg-brown-50'
+                            : 'bg-paper-warm text-brown-400 border-brown-100 cursor-not-allowed'
                     }`}
                   >
-                    {done ? '✓ ' : ''}
+                    {done ? '✓ ' : skippable ? '⤼ ' : ''}
                     {STOCK_DOC_LABEL[stage]}
                   </button>
                   {i < STAGE_ORDER.length - 1 && <span className="text-brown-300">→</span>}
@@ -196,15 +223,16 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
             {TERMINAL.map((stage) => {
               const done = generatedTypes.has(stage);
               const allowed = canGenerate(stage);
+              const skippable = canSkipTo(stage);
               return (
                 <button
                   key={stage}
-                  disabled={!allowed && !done}
-                  onClick={() => allowed && setActiveStage(stage)}
+                  disabled={!allowed && !done && !skippable}
+                  onClick={() => openStage(stage)}
                   className={`text-xs px-3 py-2 rounded-lg border ${
                     done
                       ? 'bg-brown-100 text-brown-600 border-brown-200'
-                      : allowed
+                      : allowed || skippable
                         ? 'bg-paper-warm text-brown-600 border-brown-200 hover:bg-brown-50'
                         : 'bg-paper-warm text-brown-300 border-brown-100 cursor-not-allowed'
                   }`}
@@ -215,14 +243,27 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
               );
             })}
           </div>
+          {isSuper && (
+            <p className="mt-2 text-xs text-brown-500">
+              Dashed stages are out of sequence — as {role} you can skip straight to them, but a
+              reason is required and stored on the document and audit trail.
+            </p>
+          )}
         </div>
 
         {activeStage && (
           <StageForm
             docType={activeStage}
             defaultCurrency={buyCur}
-            onCancel={() => setActiveStage(null)}
-            onSubmit={(payload, money, file) => submitStage(activeStage, payload, money, file)}
+            skipMode={skipping}
+            currentStatus={STOCK_STATUS_LABEL[current.status] ?? current.status}
+            onCancel={() => {
+              setActiveStage(null);
+              setSkipping(false);
+            }}
+            onSubmit={(payload, money, file, reason) =>
+              submitStage(activeStage, payload, money, file, reason)
+            }
           />
         )}
 
@@ -423,16 +464,21 @@ function StageAttachments({
 function StageForm({
   docType,
   defaultCurrency,
+  skipMode = false,
+  currentStatus,
   onCancel,
   onSubmit,
 }: {
   docType: StockDocType;
   defaultCurrency: string | null;
+  skipMode?: boolean;
+  currentStatus?: string;
   onCancel: () => void;
   onSubmit: (
     payload: Record<string, unknown>,
     money: { total_amount?: number; currency_code?: string },
     file: File | null,
+    skipReason?: string,
   ) => void | Promise<void>;
 }) {
   const { currencies } = useMasterData();
@@ -443,6 +489,7 @@ function StageForm({
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState(defaultCurrency ?? currencyCodes[0] ?? 'SAR');
   const [file, setFile] = useState<File | null>(null);
+  const [skipReason, setSkipReason] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
   const config = STAGE_FIELDS[docType];
@@ -475,8 +522,12 @@ function StageForm({
       money.total_amount = Number(amount);
       money.currency_code = currency;
     }
+    if (skipMode && skipReason.trim().length < 5) {
+      setFormError('A reason of at least 5 characters is required to skip lifecycle stages.');
+      return;
+    }
     setFormError(null);
-    void onSubmit(payload, money, file);
+    void onSubmit(payload, money, file, skipMode ? skipReason.trim() : undefined);
   };
 
   return (
@@ -484,7 +535,29 @@ function StageForm({
       onSubmit={submit}
       className="rounded-xl border border-gold-200 bg-gold-50/40 p-4 space-y-3"
     >
-      <div className="text-sm font-medium text-ink">Generate {STOCK_DOC_LABEL[docType]}</div>
+      <div className="text-sm font-medium text-ink">
+        {skipMode ? 'Skip to' : 'Generate'} {STOCK_DOC_LABEL[docType]}
+      </div>
+
+      {skipMode && (
+        <div className="rounded-lg border border-brown-200 bg-brown-50 p-3 space-y-2">
+          <p className="text-xs text-brown-600">
+            This stage is out of sequence{currentStatus ? ` (stock is "${currentStatus}")` : ''}.
+            The skip and its reason are recorded on the document and in the stage audit trail.
+          </p>
+          <div>
+            <label className="label">
+              Reason for skipping<span className="text-brown-600"> *</span>
+            </label>
+            <input
+              className="input"
+              value={skipReason}
+              onChange={(e) => setSkipReason(e.target.value)}
+              placeholder="e.g. Goods received directly, customs handled by vendor"
+            />
+          </div>
+        </div>
+      )}
 
       {config.length === 0 && !needsMoney ? (
         <div className="text-xs text-brown-500">
@@ -578,7 +651,7 @@ function StageForm({
           Cancel
         </button>
         <button type="submit" className="btn-gold">
-          Generate &amp; advance
+          {skipMode ? 'Skip & generate' : 'Generate & advance'}
         </button>
       </div>
     </form>

@@ -18,7 +18,7 @@ import { LeavePage } from './pages/LeavePage';
 import { PayrollSettingsPage } from './pages/PayrollSettingsPage';
 import { LeaveSettingsPage } from './pages/LeaveSettingsPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { RoleRoute } from './components/RoleRoute';
+import { HomeRoute, RoleRoute } from './components/RoleRoute';
 
 
 export const router = createBrowserRouter([
@@ -31,13 +31,62 @@ export const router = createBrowserRouter([
       </ProtectedRoute>
     ),
     children: [
-      { index: true, element: <DashboardPage /> },
-      { path: 'products', element: <ProductsPage /> },
-      { path: 'stock', element: <StockPage /> },
-      { path: 'vendors', element: <VendorsPage /> },
-      { path: 'sales', element: <SalesPage /> },
-      { path: 'customers', element: <CustomersPage /> },
-      { path: 'history', element: <HistoryPage /> },
+      {
+        index: true,
+        element: (
+          <HomeRoute>
+            <DashboardPage />
+          </HomeRoute>
+        ),
+      },
+      {
+        path: 'products',
+        element: (
+          <RoleRoute allow={['admin', 'manager', 'supervisor', 'warehouse', 'sales']}>
+            <ProductsPage />
+          </RoleRoute>
+        ),
+      },
+      {
+        path: 'stock',
+        element: (
+          <RoleRoute allow={['admin', 'manager', 'supervisor', 'warehouse', 'sales']}>
+            <StockPage />
+          </RoleRoute>
+        ),
+      },
+      {
+        path: 'vendors',
+        element: (
+          <RoleRoute allow={['admin', 'manager', 'supervisor', 'warehouse']}>
+            <VendorsPage />
+          </RoleRoute>
+        ),
+      },
+      {
+        path: 'sales',
+        element: (
+          <RoleRoute allow={['admin', 'manager', 'supervisor', 'warehouse', 'sales']}>
+            <SalesPage />
+          </RoleRoute>
+        ),
+      },
+      {
+        path: 'customers',
+        element: (
+          <RoleRoute allow={['admin', 'manager', 'supervisor', 'sales']}>
+            <CustomersPage />
+          </RoleRoute>
+        ),
+      },
+      {
+        path: 'history',
+        element: (
+          <RoleRoute allow={['admin', 'manager', 'supervisor', 'warehouse', 'sales']}>
+            <HistoryPage />
+          </RoleRoute>
+        ),
+      },
       { path: 'my-attendance', element: <SelfAttendancePage /> },
       { path: 'my-profile', element: <MyProfilePage /> },
       { path: 'leave', element: <LeavePage /> },
