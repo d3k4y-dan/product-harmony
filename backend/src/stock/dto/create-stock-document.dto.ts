@@ -33,4 +33,12 @@ export class CreateStockDocumentDto {
   @IsString()
   @Matches(/^[A-Z]{3,8}$/, { message: 'currency_code must be an uppercase ISO code (e.g. SAR)' })
   currency_code?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Admin/manager only — reason for skipping the normal lifecycle order. Recorded on the document and in the stage audit trail.',
+  })
+  @IsOptional()
+  @IsString()
+  skip_reason?: string;
 }

@@ -148,4 +148,66 @@ export interface DashboardOverview {
       currency_code: string;
     }[];
   };
+  hr: DashboardHr;
+}
+
+/** People analytics returned under `hr` by GET /dashboard/overview. */
+export interface DashboardHr {
+  kpis: {
+    headcount: number;
+    active_employees: number;
+    present_today: number;
+    absent_today: number;
+    late_today: number;
+    on_leave_today: number;
+    attendance_rate: number;
+    pending_leave: number;
+    records_period: number;
+  };
+  daily_attendance: {
+    date: string;
+    label: string;
+    present: number;
+    absent: number;
+    leave: number;
+    late: number;
+  }[];
+  attendance_records: {
+    name: string;
+    present: number;
+    absent: number;
+    late: number;
+    leave: number;
+    rate: number;
+  }[];
+  leave_by_type: { label: string; count: number }[];
+  pending_leave_requests: {
+    id: string;
+    employee_name: string;
+    leave_type: string;
+    from_date: string;
+    to_date: string;
+    days: number;
+    status: string;
+  }[];
+  upcoming_leave: {
+    id: string;
+    employee_name: string;
+    leave_type: string;
+    from_date: string;
+    to_date: string;
+    days: number;
+  }[];
+  headcount_by_department: { label: string; count: number }[];
+  payroll: {
+    period: string;
+    generated_this_period: number;
+    pending_generation: number;
+    draft: number;
+    approved: number;
+    paid: number;
+    pending_amount: number;
+    paid_amount: number;
+    monthly_salary_cost: number;
+  };
 }
