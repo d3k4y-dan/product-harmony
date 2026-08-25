@@ -20,6 +20,7 @@ import {
 import { renderSalesDocumentHtml } from './sales-document-templates';
 import { SalesPayment } from './sales-payment.entity';
 import { RecordSalesPaymentDto } from './dto/record-sales-payment.dto';
+import { SalesHistoryService } from './sales-history.service';
 
 const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 
@@ -34,6 +35,7 @@ export class SalesService {
     @InjectRepository(SalesDocument) private readonly docRepo: Repository<SalesDocument>,
     @InjectRepository(SalesPayment) private readonly payRepo: Repository<SalesPayment>,
     private readonly dataSource: DataSource,
+    private readonly history: SalesHistoryService,
   ) {}
 
   /** Never leak raw ids to clients — every relation is flattened to codes/names. */
@@ -253,12 +255,15 @@ export class SalesService {
       await mgr.save(rows.map((r) => mgr.create(SalesOrderItem, { ...r, order_id: order.id })));
       return order.id;
     });
-    return this.findOne(id);
+    const created = await this.findOne(id);
+    await this.history.logCreate(created as unknown as Record<string, unknown>, actor);
+    return created;
   }
 
   async update(id: string, dto: UpdateSalesOrderDto, actor: string) {
     const order = await this.repo.findOne({ where: { id, deleted_at: IsNull() } });
     if (!order) throw new NotFoundException('Sales order not found');
+    const before = { ...order };
     if (order.status !== 'draft')
       throw new BadRequestException(
         `Only draft orders can be edited — this order is "${order.status}".`,
@@ -286,6 +291,7 @@ export class SalesService {
       Object.assign(order, this.totals(Number(order.subtotal), vatRate), { updated_by: actor });
       await this.repo.save(order);
     }
+    await this.history.logUpdate(id, before, order, actor);
     return this.findOne(id);
   }
 
@@ -294,6 +300,7 @@ export class SalesService {
     const order = await this.repo.findOne({ where: { id, deleted_at: IsNull() } });
     if (!order) throw new NotFoundException('Sales order not found');
 
+    const previousStatus = order.status;
     const allowedFrom = SALES_ALLOWED_FROM[dto.status] ?? [];
     if (!allowedFrom.includes(order.status)) {
       throw new BadRequestException(
@@ -334,6 +341,14 @@ export class SalesService {
     if (dto.status === 'invoiced')
       await this.issueDocument(order.id, 'sales_invoice', actor, order.invoice_no ?? undefined);
 
+    await this.history.logStatusChange(
+      order.id,
+      previousStatus,
+      dto.status,
+      actor,
+      dto.reason?.trim() ? { reason: dto.reason.trim() } : {},
+    );
+
     return this.findOne(id);
   }
 
@@ -358,7 +373,7 @@ export class SalesService {
     const existing = await this.docRepo.findOne({ where: { order_id: orderId, doc_type: type } });
     if (existing) return existing;
     const snapshot = await this.findOne(orderId);
-    return this.docRepo.save(
+    const saved = await this.docRepo.save(
       this.docRepo.create({
         doc_no: docNo ?? (await this.nextDocNo(type)),
         doc_type: type,
@@ -368,6 +383,12 @@ export class SalesService {
         issued_by: actor,
       }),
     );
+    await this.history.logDocument(
+      orderId,
+      { doc_type: type, doc_number: saved.doc_no },
+      actor,
+    );
+    return saved;
   }
 
   async documents(orderId: string) {
@@ -442,6 +463,17 @@ export class SalesService {
       order.updated_by = actor;
       await this.repo.save(order);
     }
+    await this.history.logPayment(
+      id,
+      {
+        method: payment.method,
+        amount: payment.amount,
+        status: payment.status,
+        reference: payment.bank_reference ?? payment.credit_reference ?? payment.proof_doc_no,
+        note: payment.note,
+      },
+      actor,
+    );
     return { payment, order: await this.findOne(id) };
   }
 
@@ -496,6 +528,17 @@ export class SalesService {
       order.updated_by = actor;
       await this.repo.save(order);
     }
+    await this.history.logPayment(
+      orderId,
+      {
+        method: payment.method,
+        amount: payment.amount,
+        status: decision,
+        reference: payment.credit_reference ?? payment.bank_reference,
+        note: payment.note,
+      },
+      actor,
+    );
     return this.findOne(orderId);
   }
 
@@ -506,7 +549,9 @@ export class SalesService {
       throw new BadRequestException('Only draft or cancelled orders can be deleted.');
     order.updated_by = actor;
     await this.repo.save(order);
+    const snapshot = await this.findOne(id);
     await this.repo.softDelete(id);
+    await this.history.logDelete(snapshot as unknown as Record<string, unknown>, actor);
     return { id, deleted: true };
   }
 }

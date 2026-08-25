@@ -44,7 +44,18 @@ export default {
           600: '#1e4a1c',
           700: '#133012',
         },
+        brick: {
+          50: '#fbeeea',
+          100: '#f3d1c8',
+          200: '#e3a496',
+          300: '#cf7561',
+          400: '#b8503a',
+          500: '#9d3b28',
+          600: '#7d2c1d',
+          700: '#571d13',
+        },
       },
+
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
         serif: ['"Playfair Display"', 'Georgia', 'serif'],

@@ -9,7 +9,13 @@ import {
 } from 'typeorm';
 import { EmployeeProfile } from './employee-profile.entity';
 
-export type EmployeeDocType = 'iqama' | 'passport' | 'contract' | 'certificate' | 'other';
+export type EmployeeDocType =
+  | 'iqama'
+  | 'passport'
+  | 'contract'
+  | 'certificate'
+  | 'photo'
+  | 'other';
 export const EMPLOYEE_DOC_TYPES: EmployeeDocType[] = [
   'iqama',
   'passport',
@@ -23,6 +29,7 @@ export const EMPLOYEE_DOC_LABEL: Record<EmployeeDocType, string> = {
   passport: 'Passport copy',
   contract: 'Employment contract',
   certificate: 'Certificate',
+  photo: 'Profile photo',
   other: 'Other',
 };
 

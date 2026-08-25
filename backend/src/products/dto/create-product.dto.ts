@@ -59,6 +59,11 @@ export class CreateProductDto {
   @IsUUID()
   selling_currency_id!: string;
 
+  @ApiPropertyOptional({ description: 'Vendor that supplies this product' })
+  @IsOptional()
+  @IsUUID()
+  vendor_id?: string;
+
   // productCode and product_barcode are auto-generated on the server.
   @ApiPropertyOptional({ readOnly: true, description: 'Auto-generated on create' })
   @IsOptional()

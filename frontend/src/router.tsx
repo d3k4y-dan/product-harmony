@@ -5,6 +5,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { UsersPage } from './pages/UsersPage';
 import { StockPage } from './pages/StockPage';
+import { InventoryPage } from './pages/InventoryPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { VendorsPage } from './pages/VendorsPage';
 import { SalesPage } from './pages/SalesPage';
@@ -52,6 +53,14 @@ export const router = createBrowserRouter([
         element: (
           <RoleRoute allow={['admin', 'manager', 'supervisor', 'warehouse', 'sales']}>
             <StockPage />
+          </RoleRoute>
+        ),
+      },
+      {
+        path: 'inventory',
+        element: (
+          <RoleRoute allow={['admin', 'manager', 'supervisor', 'warehouse', 'sales']}>
+            <InventoryPage />
           </RoleRoute>
         ),
       },

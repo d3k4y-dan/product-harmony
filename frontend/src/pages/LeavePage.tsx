@@ -133,10 +133,9 @@ export function LeavePage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {balances.map((b) => (
           <div key={b.leave_type} className="card p-4">
-            <div className="text-xs uppercase tracking-wide text-brown-500">
-              {LEAVE_TYPE_LABEL[b.leave_type]}
-            </div>
-            <div className="mt-1 font-serif text-2xl text-ink">{b.remaining}</div>
+            <div className="text-xs text-brown-500">{LEAVE_TYPE_LABEL[b.leave_type]}</div>
+            <div className="mt-1 text-xl font-semibold text-ink">{b.remaining}</div>
+
             <div className="text-xs text-brown-500">
               of {b.entitlement} per {b.period_unit} · {b.used} used
             </div>

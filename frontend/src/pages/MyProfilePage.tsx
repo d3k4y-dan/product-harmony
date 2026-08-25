@@ -25,15 +25,35 @@ const monthLabel = (period: string) => {
   });
 };
 
+/** Matches the KPI cards on the dashboard General tab so the app reads consistently. */
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="card p-4">
-      <div className="text-xs uppercase tracking-wider text-brown-500">{label}</div>
-      <div className="mt-1 font-serif text-2xl text-ink">{value}</div>
-      {hint && <div className="mt-0.5 text-xs text-ink-muted">{hint}</div>}
+      <div className="text-xs text-brown-500">{label}</div>
+      <div className="mt-1 text-xl font-semibold text-ink">{value}</div>
+      {hint && <div className="mt-0.5 text-xs text-brown-500">{hint}</div>}
     </div>
   );
 }
+
+/** Neutral "John Doe" silhouette used when no photo has been uploaded. */
+const DEFAULT_AVATAR =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 450"><rect width="350" height="450" fill="#f4efe1"/><circle cx="175" cy="165" r="78" fill="#d4b28a"/><path d="M35 450c0-77 63-140 140-140s140 63 140 140z" fill="#d4b28a"/></svg>`,
+  );
+
+function Fact({ label, value, size = 'normal' }: { label: string; value: string; size?: 'normal' | 'lg' }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-xs uppercase tracking-wider text-brown-500">{label}</div>
+      <div className={`truncate text-ink ${size === 'lg' ? 'text-lg font-semibold' : 'text-sm'}`}>
+        {value || '—'}
+      </div>
+    </div>
+  );
+}
+
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -46,6 +66,7 @@ function Row({ label, value }: { label: string; value: string }) {
 
 export function MyProfilePage() {
   const [data, setData] = useState<EmployeeSelfOverview | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,6 +85,22 @@ export function MyProfilePage() {
   useEffect(() => {
     void load();
   }, []);
+
+  // Photo is optional — a missing one simply falls back to the default avatar.
+  useEffect(() => {
+    let url: string | null = null;
+    employeesService
+      .myPhotoUrl()
+      .then((u) => {
+        url = u;
+        setPhoto(u);
+      })
+      .catch(() => setPhoto(null));
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, []);
+
 
   if (loading) return <div className="card p-8 text-sm text-brown-500">Loading your profile…</div>;
 
@@ -85,28 +122,31 @@ export function MyProfilePage() {
 
   return (
     <div className="space-y-6">
-      <header className="card p-5 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-serif text-2xl text-ink">{e.full_name}</h1>
-          <p className="text-sm text-ink-muted">
-            {e.job_title}
-            {e.department_name ? ` · ${e.department_name}` : ''} · {e.employee_code}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <span className="inline-flex items-center rounded-full bg-forest-50 px-3 py-1 text-xs font-medium text-forest-500">
-            {EMPLOYMENT_STATUS_LABEL[e.employment_status]}
-          </span>
-          <span className="inline-flex items-center rounded-full bg-paper-warm px-3 py-1 text-xs text-brown-600">
-            {CONTRACT_TYPE_LABEL[e.contract_type]}
-          </span>
-          {e.role && (
-            <span className="inline-flex items-center rounded-full bg-gold-100 px-3 py-1 text-xs text-ink">
-              {e.role.name}
-            </span>
-          )}
+      <header className="card overflow-hidden">
+        <div className="flex flex-col gap-5 bg-gradient-to-r from-paper-warm to-paper p-5 sm:flex-row">
+          <div className="w-28 shrink-0 overflow-hidden rounded-xl border-2 border-gold-300 bg-paper-warm shadow-card">
+            <img
+              src={photo ?? DEFAULT_AVATAR}
+              alt={`${e.full_name} profile photo`}
+              className="h-full w-full object-cover"
+              style={{ aspectRatio: '35 / 45' }}
+            />
+          </div>
+
+          <div className="min-w-0 flex-1 rounded-xl border border-forest-100 bg-forest-50/60 p-4">
+            <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+              <Fact label="Full name" value={e.full_name} size="lg" />
+              <Fact label="Employee ID" value={e.employee_code} size="lg" />
+              <Fact label="Job title" value={e.job_title} />
+              <Fact label="Department" value={e.department_name ?? '—'} />
+              <Fact label="Status" value={EMPLOYMENT_STATUS_LABEL[e.employment_status]} />
+              <Fact label="Contract" value={CONTRACT_TYPE_LABEL[e.contract_type]} />
+              {e.role && <Fact label="Role" value={e.role.name} />}
+            </div>
+          </div>
         </div>
       </header>
+
 
       {e.iqama_days_left !== null && e.iqama_days_left <= 60 && (
         <div role="alert" className="card border border-brown-200 bg-paper-warm p-4 text-sm text-brown-600">

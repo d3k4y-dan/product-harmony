@@ -22,7 +22,7 @@ type Item = {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   end?: boolean;
 };
-type Group = { title: string; items: Item[] };
+type Group = { title: string; items: Item[]; icon?: ComponentType<SVGProps<SVGSVGElement>> };
 
 const COLLAPSE_KEY = 'nav:collapsed';
 
@@ -62,36 +62,41 @@ export function DashboardLayout() {
     const operations: Item[] = [];
     if (canViewProducts) operations.push({ to: '/products', label: 'Products', icon: IconBox });
     if (canViewStock) operations.push({ to: '/stock', label: 'Stock', icon: IconLayers });
+    if (canViewStock)
+      operations.push({ to: '/inventory', label: 'Inventory', icon: IconBox });
+    if (canViewSales) operations.push({ to: '/sales', label: 'Sales', icon: IconWallet });
     if (canViewProducts) operations.push({ to: '/history', label: 'History', icon: IconHistory });
 
     const partners: Item[] = [];
     if (canViewVendors) partners.push({ to: '/vendors', label: 'Vendors', icon: IconTruck });
     if (canViewCustomers) partners.push({ to: '/customers', label: 'Customers', icon: IconUsers });
-    if (canViewSales) partners.push({ to: '/sales', label: 'Sales', icon: IconWallet });
 
     return [
       ...(canViewDashboard
         ? [
             {
               title: 'Overview',
+              icon: IconDashboard,
               items: [{ to: '/', label: 'Dashboard', icon: IconDashboard, end: true }],
             },
           ]
         : []),
-      ...(operations.length ? [{ title: 'Operations', items: operations }] : []),
-      ...(partners.length ? [{ title: 'Partners', items: partners }] : []),
       {
         title: 'My workspace',
+        icon: IconIdCard,
         items: [
           { to: '/my-profile', label: 'My profile', icon: IconIdCard },
           { to: '/my-attendance', label: 'Check in / out', icon: IconClock },
           { to: '/leave', label: 'Leave', icon: IconCalendar, end: true },
         ],
       },
+      ...(operations.length ? [{ title: 'Operations', icon: IconLayers, items: operations }] : []),
+      ...(partners.length ? [{ title: 'Partners', icon: IconTruck, items: partners }] : []),
       ...(canConfigureLeave && !canManageUsers
         ? [
             {
               title: 'People',
+              icon: IconUsers,
               items: [{ to: '/leave/settings', label: 'Leave settings', icon: IconShield }],
             },
           ]
@@ -100,6 +105,7 @@ export function DashboardLayout() {
         ? [
             {
               title: 'People',
+              icon: IconUsers,
               items: [
                 { to: '/employees', label: 'Employees', icon: IconIdCard },
                 { to: '/attendance', label: 'Attendance', icon: IconClock },
@@ -108,6 +114,7 @@ export function DashboardLayout() {
             },
             {
               title: 'Finance',
+              icon: IconWallet,
               items: [
                 { to: '/payroll', label: 'Payroll', icon: IconWallet, end: true },
                 { to: '/payroll/settings', label: 'Payroll settings', icon: IconShield },
@@ -115,6 +122,7 @@ export function DashboardLayout() {
             },
             {
               title: 'Administration',
+              icon: IconShield,
               items: [{ to: '/users', label: 'Users & roles', icon: IconShield }],
             },
           ]
@@ -131,17 +139,18 @@ export function DashboardLayout() {
     canViewVendors,
   ]);
 
-  // Groups start collapsed (Overview always visible); a group holding the
+  // Accordion: at most one group is expanded at a time. The group holding the
   // current route opens automatically so the user never loses their place.
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
   useEffect(() => {
     const active = groups.find((g) =>
       g.items.some((i) =>
         i.end ? location.pathname === i.to : location.pathname.startsWith(i.to),
       ),
     );
-    if (active) setOpenGroups((prev) => ({ ...prev, [active.title]: true }));
+    if (active) setOpenGroup(active.title);
   }, [location.pathname, groups]);
+
 
   const closeMobile = () => setMobileOpen(false);
 
@@ -162,20 +171,24 @@ export function DashboardLayout() {
         </Link>
       </div>
 
-      <nav className={`flex-1 overflow-y-auto py-4 ${collapsed ? 'px-2 space-y-1' : 'px-3 space-y-2'}`}>
+      <nav className={`flex-1 overflow-y-auto py-4 ${collapsed ? 'px-2 space-y-1' : 'px-3 space-y-3'}`}>
         {groups.map((g) => {
           const isOverview = g.title === 'Overview';
-          const open = isOverview || collapsed || !!openGroups[g.title];
+          const open = isOverview || collapsed || openGroup === g.title;
+          const GroupIcon = g.icon;
           return (
             <div key={g.title}>
               {!isOverview && !collapsed && (
                 <button
                   type="button"
-                  onClick={() => setOpenGroups((p) => ({ ...p, [g.title]: !p[g.title] }))}
+                  onClick={() => setOpenGroup((cur) => (cur === g.title ? null : g.title))}
                   aria-expanded={open}
-                  className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-brown-500 hover:bg-paper-warm hover:text-ink"
+                  className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-ink transition-colors ${
+                    open ? 'bg-brown-100/70' : 'bg-paper-warm hover:bg-brown-50'
+                  }`}
                 >
-                  <span>{g.title}</span>
+                  {GroupIcon && <GroupIcon className="h-5 w-5 shrink-0 text-gold-600" />}
+                  <span className="flex-1 truncate text-left">{g.title}</span>
                   <svg
                     width="12"
                     height="12"
@@ -183,7 +196,7 @@ export function DashboardLayout() {
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="3"
-                    className={`transition-transform ${open ? 'rotate-90' : ''}`}
+                    className={`shrink-0 text-brown-400 transition-transform ${open ? 'rotate-90' : ''}`}
                   >
                     <path d="M9 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
@@ -191,7 +204,7 @@ export function DashboardLayout() {
               )}
               {collapsed && !isOverview && <div className="my-1 border-t border-brown-100" />}
               {open && (
-                <div className="space-y-0.5">
+                <div className={`space-y-1 ${!collapsed && !isOverview ? 'mt-2 pl-1' : ''}`}>
                   {g.items.map((item) => (
                     <NavLink
                       key={item.to}
@@ -209,7 +222,7 @@ export function DashboardLayout() {
                         }`
                       }
                     >
-                      <item.icon className="shrink-0" />
+                      <item.icon className="h-5 w-5 shrink-0 text-gold-600" />
                       {!collapsed && <span className="truncate">{item.label}</span>}
                     </NavLink>
                   ))}
@@ -220,27 +233,31 @@ export function DashboardLayout() {
         })}
       </nav>
 
+
       <div className="shrink-0 border-t border-brown-100 p-3">
         {collapsed ? (
           <div
             title={user?.name ?? ''}
-            className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-paper-warm text-sm font-semibold text-ink"
+            className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-forest-50 text-sm font-semibold text-forest-500"
           >
             {(user?.name ?? '?').slice(0, 1).toUpperCase()}
           </div>
         ) : (
-          <div className="rounded-xl bg-paper-warm px-3 py-2.5">
-            <div className="truncate text-sm font-medium text-ink">{user?.name}</div>
+          <div className="rounded-xl border border-forest-100 bg-forest-50 px-3 py-2.5">
+            <div className="truncate text-sm font-medium text-forest-600">{user?.name}</div>
             {user?.role && (
-              <div className="mt-1 inline-flex rounded-md bg-paper px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-brown-500">
+              <div className="mt-1 inline-flex rounded-md bg-paper px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-forest-500">
                 {user.role.name ?? user.role.code}
               </div>
             )}
           </div>
         )}
         <button
-          className={`btn-ghost mt-2 w-full !py-1.5 text-sm ${collapsed ? '!px-0' : ''}`}
+          className={`btn mt-2 w-full !py-1.5 text-sm bg-brick-500 text-paper hover:bg-brick-600 ${
+            collapsed ? '!px-0' : ''
+          }`}
           title="Sign out"
+
           onClick={() => {
             closeMobile();
             logout();

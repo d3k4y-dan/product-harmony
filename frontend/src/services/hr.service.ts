@@ -50,6 +50,35 @@ export const employeesService = {
     return data;
   },
 
+  /** Optional passport-size photo. Returns an object URL, or null when unset. */
+  async photoUrl(id: string): Promise<string | null> {
+    const res = await fetch(`${api.defaults.baseURL}/employees/${id}/photo`, {
+      headers: { Authorization: `Bearer ${getToken() ?? ''}` },
+    });
+    if (res.status === 204 || !res.ok) return null;
+    const blob = await res.blob();
+    if (blob.size === 0) return null;
+    return URL.createObjectURL(blob);
+  },
+  async myPhotoUrl(): Promise<string | null> {
+    const res = await fetch(`${api.defaults.baseURL}/employees/me/photo`, {
+      headers: { Authorization: `Bearer ${getToken() ?? ''}` },
+    });
+    if (res.status === 204 || !res.ok) return null;
+    const blob = await res.blob();
+    if (blob.size === 0) return null;
+    return URL.createObjectURL(blob);
+  },
+  async uploadPhoto(id: string, file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    const { data } = await api.post<EmployeeDocument>(`/employees/${id}/photo`, form);
+    return data;
+  },
+  async deletePhoto(id: string) {
+    await api.delete(`/employees/${id}/photo`);
+  },
+
   async documents(id: string) {
     const { data } = await api.get<EmployeeDocument[]>(`/employees/${id}/documents`);
     return data;

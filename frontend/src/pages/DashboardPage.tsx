@@ -112,21 +112,23 @@ export function DashboardPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-1 border-b border-brown-100">
+      <div className="flex flex-wrap gap-1.5 rounded-xl bg-paper-warm p-1.5">
         {tabs.map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`px-4 py-2 text-sm font-medium -mb-px border-b-2 transition-colors ${
+            aria-current={tab === t ? 'page' : undefined}
+            className={`rounded-lg px-5 py-2.5 text-base transition-colors ${
               tab === t
-                ? 'border-forest-500 text-forest-500'
-                : 'border-transparent text-brown-500 hover:text-ink'
+                ? 'bg-brown-600 font-bold text-paper shadow-card'
+                : 'font-medium text-brown-500 hover:bg-brown-50 hover:text-brown-600'
             }`}
           >
             {TAB_LABEL[t]}
           </button>
         ))}
       </div>
+
 
       {/* ---------------- GENERAL ---------------- */}
       {tab === 'general' && (

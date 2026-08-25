@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, DataSource, Repository } from 'typeorm';
+import { Between, DataSource, Repository, Not} from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { EmployeeProfile } from './employee-profile.entity';
 import { EmployeeDocument, EmployeeDocType } from './employee-document.entity';
@@ -244,7 +244,11 @@ export class EmployeesService {
 
   // --- Documents (Iqama copy, contract, …) ---
   listDocuments(employeeId: string) {
-    return this.docRepo.find({ where: { employee_id: employeeId }, order: { uploaded_at: 'DESC' } });
+    // The profile photo is managed separately and is not a filing-cabinet document.
+    return this.docRepo.find({
+      where: { employee_id: employeeId, doc_type: Not('photo' as const) },
+      order: { uploaded_at: 'DESC' },
+    });
   }
 
   async addDocument(
@@ -265,6 +269,45 @@ export class EmployeesService {
         uploaded_by: actor,
       }),
     );
+  }
+
+  /** Optional passport-size profile photo — one per employee, replaced on re-upload. */
+  async findPhoto(employeeId: string) {
+    return this.docRepo.findOne({
+      where: { employee_id: employeeId, doc_type: 'photo' },
+      order: { uploaded_at: 'DESC' },
+    });
+  }
+
+  async findPhotoByUser(userId: string) {
+    const profile = await this.repo.findOne({ where: { user_id: userId } });
+    if (!profile) throw new NotFoundException('No employee profile is linked to your account');
+    return this.findPhoto(profile.id);
+  }
+
+  async setPhoto(employeeId: string, file: Express.Multer.File, actor: string) {
+    await this.findOne(employeeId);
+    const existing = await this.docRepo.find({
+      where: { employee_id: employeeId, doc_type: 'photo' },
+    });
+    if (existing.length) await this.docRepo.remove(existing);
+    return this.docRepo.save(
+      this.docRepo.create({
+        employee_id: employeeId,
+        doc_type: 'photo',
+        file_name: file.originalname,
+        mime_type: file.mimetype,
+        size_bytes: file.size,
+        storage_path: file.path,
+        uploaded_by: actor,
+      }),
+    );
+  }
+
+  async removePhoto(employeeId: string) {
+    const rows = await this.docRepo.find({ where: { employee_id: employeeId, doc_type: 'photo' } });
+    if (rows.length) await this.docRepo.remove(rows);
+    return { deleted: rows.length > 0 };
   }
 
   async findDocument(employeeId: string, docId: string) {
@@ -312,7 +355,10 @@ export class EmployeesService {
         order: { period: 'DESC' },
         take: 12,
       }),
-      this.docRepo.find({ where: { employee_id: profile.id }, order: { uploaded_at: 'DESC' } }),
+      this.docRepo.find({
+        where: { employee_id: profile.id, doc_type: Not('photo' as const) },
+        order: { uploaded_at: 'DESC' },
+      }),
     ]);
 
     const summarise = (rows: typeof monthRows) => ({

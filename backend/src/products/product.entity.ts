@@ -12,6 +12,7 @@ import {
 import { Department } from '../master-data/department.entity';
 import { Uom } from '../master-data/uom.entity';
 import { Currency } from '../master-data/currency.entity';
+import { Vendor } from '../vendors/vendor.entity';
 
 @Entity({ name: 'products' })
 export class Product {
@@ -39,6 +40,14 @@ export class Product {
   @ManyToOne(() => Department, { nullable: true })
   @JoinColumn({ name: 'department_id' })
   department?: Department | null;
+
+  /** Default supplier for this product — chosen when the product is registered. */
+  @Column({ name: 'vendor_id', type: 'varchar', length: 36, nullable: true })
+  vendor_id!: string | null;
+
+  @ManyToOne(() => Vendor, { nullable: true })
+  @JoinColumn({ name: 'vendor_id' })
+  vendor?: Vendor | null;
 
   @Column({ name: 'productCode', type: 'varchar', length: 255, unique: true })
   productCode!: string;

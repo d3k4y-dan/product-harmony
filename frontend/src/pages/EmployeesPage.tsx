@@ -110,6 +110,32 @@ export function EmployeesPage() {
   const [docType, setDocType] = useState<EmployeeDocType>('iqama');
   const [uploading, setUploading] = useState(false);
 
+  // Optional passport-size profile photo (max 5 MB) — never required to save.
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  const resetPhoto = () => {
+    setPhotoFile(null);
+    setPhotoPreview(null);
+    setPhotoError(null);
+  };
+
+  const pickPhoto = (file: File | null) => {
+    if (!file) return resetPhoto();
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setPhotoError('Use a JPG, PNG or WEBP image');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError('The photo must be 5 MB or smaller');
+      return;
+    }
+    setPhotoError(null);
+    setPhotoFile(file);
+    setPhotoPreview(URL.createObjectURL(file));
+  };
+
   const [emailChecking, setEmailChecking] = useState(false);
   const [emailNotice, setEmailNotice] = useState<{ taken: boolean; message: string } | null>(null);
 
@@ -228,6 +254,7 @@ export function EmployeesPage() {
     setEditing(null);
     setForm({ ...EMPTY, salary_currency_id: currencies[0]?.id ?? '' });
     setErrors({});
+    resetPhoto();
     setModalOpen(true);
   };
 
@@ -266,6 +293,8 @@ export function EmployeesPage() {
       salary_currency_id: e.salary_currency_id ?? '',
       notes: e.notes ?? '',
     });
+    resetPhoto();
+    void employeesService.photoUrl(e.id).then(setPhotoPreview).catch(() => undefined);
     setModalOpen(true);
   };
 
@@ -355,21 +384,32 @@ export function EmployeesPage() {
         notes: str(form.notes),
       };
 
+      let savedId: string;
       if (editing) {
         await employeesService.update(editing.id, {
           ...base,
           role: form.role as RoleCode,
           password: form.password || undefined,
         });
+        savedId = editing.id;
         toast('success', 'Employee updated');
       } else {
-        await employeesService.create({
+        const created = await employeesService.create({
           ...base,
           email: form.email.trim(),
           password: form.password,
           role: form.role as RoleCode,
         });
+        savedId = created.id;
         toast('success', 'Employee created');
+      }
+
+      if (photoFile) {
+        try {
+          await employeesService.uploadPhoto(savedId, photoFile);
+        } catch (photoErr) {
+          notifyApiError(photoErr as ApiError, 'Employee saved, but the photo could not be uploaded');
+        }
       }
       setModalOpen(false);
       await load();
@@ -544,6 +584,48 @@ export function EmployeesPage() {
                 Close
               </button>
             </div>
+
+            <section className="space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-brown-500">
+                Profile photo <span className="normal-case tracking-normal">(optional)</span>
+              </h3>
+              <div className="flex items-start gap-4">
+                <div className="w-24 shrink-0 overflow-hidden rounded-lg border-2 border-gold-300 bg-paper-warm">
+                  {photoPreview ? (
+                    <img
+                      src={photoPreview}
+                      alt="Profile preview"
+                      className="h-full w-full object-cover"
+                      style={{ aspectRatio: '35 / 45' }}
+                    />
+                  ) : (
+                    <div
+                      className="flex items-center justify-center text-center text-[10px] text-brown-400"
+                      style={{ aspectRatio: '35 / 45' }}
+                    >
+                      No photo
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="input !py-1.5"
+                    onChange={(ev) => pickPhoto(ev.target.files?.[0] ?? null)}
+                  />
+                  <p className="text-xs text-brown-500">
+                    Passport-size photo preferred (35 × 45 mm ratio). JPG, PNG or WEBP, max 5 MB.
+                  </p>
+                  {photoError && <p className="text-xs text-brick-500">{photoError}</p>}
+                  {photoPreview && (
+                    <button type="button" className="btn-ghost !py-1 !px-3 text-xs" onClick={resetPhoto}>
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
 
             <section className="space-y-3">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-brown-500">

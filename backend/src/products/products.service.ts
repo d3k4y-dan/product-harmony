@@ -13,6 +13,7 @@ import { UpdateProductDto } from './dto/update-product.dto';
 import { QueryProductDto } from './dto/query-product.dto';
 import { Department } from '../master-data/department.entity';
 import { BarcodeCounter } from '../master-data/barcode-counter.entity';
+import { Vendor } from '../vendors/vendor.entity';
 
 const HISTORY_TRACKED_FIELDS: (keyof Product)[] = [
   'description',
@@ -27,6 +28,7 @@ const HISTORY_TRACKED_FIELDS: (keyof Product)[] = [
   'selling_currency_id',
   'productCode',
   'product_barcode',
+  'vendor_id',
 ];
 
 @Injectable()
@@ -34,12 +36,14 @@ export class ProductsService {
   constructor(
     @InjectRepository(Product) private readonly repo: Repository<Product>,
     @InjectRepository(Department) private readonly deptRepo: Repository<Department>,
+    @InjectRepository(Vendor) private readonly vendorRepo: Repository<Vendor>,
     @InjectRepository(ProductHistory) private readonly historyRepo: Repository<ProductHistory>,
     private readonly dataSource: DataSource,
   ) {}
 
   private readonly PRODUCT_RELATIONS = [
     'department',
+    'vendor',
     'base_uom',
     'weight_uom',
     'buying_currency',
@@ -50,6 +54,8 @@ export class ProductsService {
     return {
       ...p,
       department_code: p.department?.code ?? null,
+      vendor_name: p.vendor?.legal_name ?? null,
+      vendor_code: p.vendor?.code ?? null,
       department_name: p.department?.name ?? null,
       base_uom_code: p.base_uom?.code ?? null,
       base_uom_name: p.base_uom?.name ?? null,
@@ -68,6 +74,7 @@ export class ProductsService {
     const qb = this.repo
       .createQueryBuilder('p')
       .leftJoinAndSelect('p.department', 'department')
+      .leftJoinAndSelect('p.vendor', 'vendor')
       .leftJoinAndSelect('p.base_uom', 'base_uom')
       .leftJoinAndSelect('p.weight_uom', 'weight_uom')
       .leftJoinAndSelect('p.buying_currency', 'buying_currency')
@@ -110,6 +117,10 @@ export class ProductsService {
   async create(dto: CreateProductDto, userEmail: string) {
     const dept = await this.deptRepo.findOne({ where: { id: dto.department_id } });
     if (!dept) throw new BadRequestException('Invalid department_id');
+    if (dto.vendor_id) {
+      const vendor = await this.vendorRepo.findOne({ where: { id: dto.vendor_id } });
+      if (!vendor) throw new BadRequestException('Invalid vendor_id');
+    }
 
     const descPart = dto.description.substring(0, 3).toUpperCase().replace(/\s/g, 'X');
     const timePart = Date.now().toString().slice(-6);
@@ -137,6 +148,10 @@ export class ProductsService {
 
   async update(id: string, dto: UpdateProductDto, userEmail: string) {
     const product = await this.findOne(id);
+    if (dto.vendor_id) {
+      const vendor = await this.vendorRepo.findOne({ where: { id: dto.vendor_id } });
+      if (!vendor) throw new BadRequestException('Invalid vendor_id');
+    }
     const before = { ...product };
     const { baseQty, weight, buyingPrice, sellingPrice, ...rest } = dto;
     const patch: Partial<Product> = { ...rest, updated_by: userEmail };

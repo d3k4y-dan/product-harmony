@@ -36,6 +36,9 @@ interface AuthedRequest {
 }
 
 const MAX_UPLOAD_MB = 10;
+/** Passport-size profile photos stay small on purpose. */
+const MAX_PHOTO_MB = 5;
+const PHOTO_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ALLOWED_MIME = new Set([
   'application/pdf',
   'image/jpeg',
@@ -69,6 +72,19 @@ export class EmployeesController {
     return this.service.selfOverview(req.user.id);
   }
 
+  @Get('me/photo')
+  @Roles('admin', 'manager', 'warehouse', 'sales', 'supervisor', 'employee')
+  async myPhoto(@Req() req: AuthedRequest, @Res() res: Response) {
+    const photo = await this.service.findPhotoByUser(req.user.id);
+    if (!photo) {
+      res.status(204).send();
+      return;
+    }
+    res.setHeader('Content-Type', photo.mime_type);
+    res.setHeader('Cache-Control', 'no-store');
+    createReadStream(photo.storage_path).pipe(res);
+  }
+
   @Get(':id')
   findOne(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.service.findOne(id);
@@ -87,6 +103,59 @@ export class EmployeesController {
     @Req() req: AuthedRequest,
   ) {
     return this.service.update(id, dto, req.user.email);
+  }
+
+  // --- Optional passport-size profile photo (max 5 MB) ---
+  @Get(':id/photo')
+  @Roles('admin', 'manager', 'supervisor')
+  async photo(@Param('id', new ParseUUIDPipe()) id: string, @Res() res: Response) {
+    const photo = await this.service.findPhoto(id);
+    if (!photo) {
+      res.status(204).send();
+      return;
+    }
+    res.setHeader('Content-Type', photo.mime_type);
+    res.setHeader('Cache-Control', 'no-store');
+    createReadStream(photo.storage_path).pipe(res);
+  }
+
+  @Post(':id/photo')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: async (req, _file, cb) => {
+          const idParam = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+          const dir = path.resolve(process.cwd(), 'uploads', 'employees', idParam as string);
+          await fs.mkdir(dir, { recursive: true });
+          cb(null, dir);
+        },
+        filename: (_req, file, cb) => {
+          cb(null, `photo-${randomUUID()}${path.extname(file.originalname).toLowerCase()}`);
+        },
+      }),
+      limits: { fileSize: MAX_PHOTO_MB * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        if (!PHOTO_MIME.has(file.mimetype)) {
+          cb(new BadRequestException('The photo must be a JPG, PNG or WEBP image'), false);
+          return;
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  uploadPhoto(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @UploadedFile() file: Express.Multer.File,
+    @Req() req: AuthedRequest,
+  ) {
+    if (!file) throw new BadRequestException('Choose a photo to upload');
+    return this.service.setPhoto(id, file, req.user.email);
+  }
+
+  @Delete(':id/photo')
+  deletePhoto(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.service.removePhoto(id);
   }
 
   // --- Documents (Iqama copy is optional but validated when provided) ---
