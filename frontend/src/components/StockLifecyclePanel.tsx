@@ -16,6 +16,7 @@ import {
   STOCK_STATUS_LABEL,
   canRunStage,
   formatMoney,
+  isForwardStage,
 } from '../types/stock';
 import { stockDocumentsService, documentPrintUrl } from '../services/stockDocuments.service';
 import { DocumentPreviewModal } from './DocumentPreviewModal';
@@ -132,7 +133,11 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
     DOC_ALLOWED_FROM[docType].includes(current.status) && canRunStage(role, docType);
   /** Out-of-order stages an admin/manager may force through with a recorded reason. */
   const canSkipTo = (docType: StockDocType) =>
-    isSuper && !generatedTypes.has(docType) && !canGenerate(docType);
+    isSuper &&
+    !generatedTypes.has(docType) &&
+    !canGenerate(docType) &&
+    // Forward-only: the lifecycle can be fast-forwarded, never rewound.
+    isForwardStage(docType, current.status);
 
   const openStage = (stage: StockDocType) => {
     if (canGenerate(stage)) {
@@ -200,7 +205,9 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
                     title={
                       skippable
                         ? 'Out of sequence — admins and managers can skip ahead with a recorded reason'
-                        : undefined
+                        : !allowed && !done
+                          ? 'Not available — the lifecycle only moves forward'
+                          : undefined
                     }
                     className={`text-xs px-3 py-2 rounded-lg border transition-colors ${
                       done
@@ -246,8 +253,8 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
           </div>
           {isSuper && (
             <p className="mt-2 text-xs text-brown-500">
-              Dashed stages are out of sequence — as {role} you can skip straight to them, but a
-              reason is required and stored on the document and audit trail.
+              Dashed stages are out of sequence — as {role} you can skip <b>forward</b> to them
+              with a recorded reason. The lifecycle can never be moved back to an earlier stage.
             </p>
           )}
         </div>
