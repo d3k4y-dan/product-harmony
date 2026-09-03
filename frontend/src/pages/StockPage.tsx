@@ -546,15 +546,21 @@ function StockModal({ products, onClose, onSubmit }: ModalProps) {
           </div>
           <div>
             <label className="label">Qty UOM</label>
-            <Combobox
-              options={uomOptions}
-              value={qtyUom}
-              onChange={setQtyUom}
-              allowClear
-              clearLabel="—"
-              placeholder="Type a UOM…"
+            {/* Locked to the product's base UOM — stock is always counted in it. */}
+            <input
+              className="input bg-paper-warm text-brown-600 cursor-not-allowed"
+              readOnly
+              disabled
+              value={
+                uomOptions.find((o) => o.value === qtyUom)?.label ??
+                (productId ? "—" : "Select a product first")
+              }
             />
+            <p className="text-xs text-brown-500 mt-1">
+              Taken from the product's base unit and cannot be changed.
+            </p>
           </div>
+
         </div>
 
         <div className="rounded-lg border border-brown-100 bg-paper-warm px-3 py-2 text-sm">
