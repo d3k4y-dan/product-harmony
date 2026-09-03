@@ -11,6 +11,7 @@ import {
   DOC_TYPE_TO_STATUS,
   STAGES_REQUIRING_AMOUNT,
   STAGE_REQUIRED_FIELDS,
+  isForwardStage,
 } from './lifecycle';
 import { StockHistoryService } from './stock-history.service';
 import { StageAuditService } from './stage-audit.service';
@@ -137,6 +138,14 @@ export class StockDocumentsService {
       if (existing) {
         throw new BadRequestException(
           `A ${docType} document (${existing.doc_number}) has already been generated for this stock.`,
+        );
+      }
+
+      // Skipping is forward-only: an admin/manager may jump ahead in the
+      // pipeline, but no one may move a stock row back to an earlier stage.
+      if (!isForwardStage(docType, stock.status)) {
+        throw new BadRequestException(
+          `The lifecycle cannot be moved backwards — this stock is already at "${stock.status}".`,
         );
       }
 
