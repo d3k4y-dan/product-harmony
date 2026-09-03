@@ -198,3 +198,49 @@ export const STAGES_REQUIRING_AMOUNT: StockDocType[] = [
   'sales_invoice',
   'payment_receipt',
 ];
+
+/**
+ * Linear order of the procurement pipeline. Used to enforce that a skip may
+ * only ever jump FORWARD — the lifecycle can never be moved back a stage.
+ */
+export const STAGE_SEQUENCE: StockDocType[] = [
+  'inquiry',
+  'quotation',
+  'po',
+  'vendor_invoice',
+  'payment',
+  'shipping',
+  'customs_clearance',
+  'dispatch',
+  'grn',
+  'putaway',
+  'sales_invoice',
+  'payment_receipt',
+];
+
+/** How far along the pipeline each status sits (index into STAGE_SEQUENCE). */
+export const STATUS_PROGRESS: Record<StockStatus, number> = {
+  inquiry_sent: 0,
+  quotation_received: 1,
+  quotation_approved: 2,
+  invoice_received: 3,
+  payment_processed: 4,
+  shipped: 5,
+  customs_cleared: 6,
+  ordered: 2,
+  in_transit: 7,
+  received: 8,
+  in_warehouse: 9,
+  sold_out: 10,
+  settled: 11,
+  expired: 11,
+  cancelled: 11,
+};
+
+/** Terminal documents are always permitted — they close the row, not rewind it. */
+export function isForwardStage(docType: StockDocType, status: StockStatus) {
+  if (docType === 'write_off' || docType === 'cancellation') return true;
+  const target = STAGE_SEQUENCE.indexOf(docType);
+  if (target < 0) return true;
+  return target > STATUS_PROGRESS[status];
+}

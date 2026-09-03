@@ -1,35 +1,67 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from './Dialog';
+import { toast } from '../lib/toast';
 
 /**
  * Embedded document viewer — renders the printable HTML inside the app so no
- * browser pop-up is ever needed. Accepts either inline HTML or a URL.
+ * browser pop-up or native print dialog is ever needed. Accepts either inline
+ * HTML or a URL; the action button saves the document straight to the device.
  */
 export function DocumentPreviewModal({
   title,
   subtitle,
   html,
   url,
+  fileName,
   onClose,
 }: {
   title: string;
   subtitle?: string;
   html?: string;
   url?: string;
+  /** Base name (without extension) used for the saved file. */
+  fileName?: string;
   onClose: () => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [loading, setLoading] = useState(!html);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (html) setLoading(false);
   }, [html]);
 
-  const print = () => {
-    const win = frame.current?.contentWindow;
-    if (!win) return;
-    win.focus();
-    win.print();
+  const slug = (fileName ?? title).replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'document';
+
+  const download = async () => {
+    setSaving(true);
+    try {
+      let markup = html;
+      if (!markup) {
+        // Prefer the already-rendered frame content; fall back to re-fetching.
+        markup = frame.current?.contentDocument?.documentElement?.outerHTML;
+        if (!markup && url) {
+          const res = await fetch(url, { credentials: 'include' });
+          if (!res.ok) throw new Error('Could not download this document');
+          markup = await res.text();
+        }
+      }
+      if (!markup) throw new Error('Nothing to download yet');
+      const blob = new Blob([markup], { type: 'text/html;charset=utf-8' });
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = `${slug}.html`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 30_000);
+      toast('success', `${slug}.html downloaded`);
+    } catch (e) {
+      toast('error', e instanceof Error ? e.message : 'Download failed');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -43,8 +75,8 @@ export function DocumentPreviewModal({
           <button className="btn-ghost" onClick={onClose}>
             Close
           </button>
-          <button className="btn-gold" onClick={print} disabled={loading}>
-            Print
+          <button className="btn-gold" onClick={download} disabled={loading || saving}>
+            {saving ? 'Preparing…' : 'Download'}
           </button>
         </>
       }
