@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import type { Product } from '../types/product';
 import { useMasterData } from '../hooks/useMasterData';
 import { ProductBarcode } from './ProductBarcode';
+import { useConfirm } from './Dialog';
+
 
 interface Props {
   products: Product[];
