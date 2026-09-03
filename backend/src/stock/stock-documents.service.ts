@@ -143,7 +143,7 @@ export class StockDocumentsService {
 
       // Skipping is forward-only: an admin/manager may jump ahead in the
       // pipeline, but no one may move a stock row back to an earlier stage.
-      if (!isForwardStage(docType, stock.status)) {
+      if (opts.skipTransitionCheck && !isForwardStage(docType, stock.status)) {
         throw new BadRequestException(
           `The lifecycle cannot be moved backwards — this stock is already at "${stock.status}".`,
         );
