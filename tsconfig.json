@@ -1,7 +1,7 @@
 {
   "//": "The real applications live in frontend/ and backend/, each with its own tsconfig. This root config intentionally compiles nothing.",
   "include": [
-    "no-such-dir/**/*"
+    "root-typecheck.ts"
   ],
   "compilerOptions": {
     "target": "ES2022",
