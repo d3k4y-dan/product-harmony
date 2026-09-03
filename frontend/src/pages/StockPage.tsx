@@ -13,6 +13,7 @@ import type { Vendor } from "../types/vendor";
 import { StockLifecyclePanel, StatusBadge } from "../components/StockLifecyclePanel";
 import { StockHistoryPanel } from "../components/StockHistoryPanel";
 import { Combobox, type ComboOption } from "../components/Combobox";
+import { useConfirm } from "../components/Dialog";
 
 const CREATE_ROLES = ["admin", "manager", "employee"];
 const DELETE_ROLES = ["admin", "manager"];
@@ -20,6 +21,8 @@ const DELETE_ROLES = ["admin", "manager"];
 export function StockPage() {
   const { uoms, currencies } = useMasterData();
   const { user } = useAuth();
+  // In-app confirmation dialog — replaces the native window.confirm.
+  const { confirm, dialog } = useConfirm();
   const roleCode = user?.role?.code ?? "";
   const canCreate = CREATE_ROLES.includes(roleCode);
   const canDelete = DELETE_ROLES.includes(roleCode);
@@ -277,7 +280,14 @@ export function StockPage() {
                             <button
                               className="btn-danger !py-1 !px-2 text-xs"
                               onClick={async () => {
-                                if (!confirm("Delete this stock order?")) return;
+                                const ok = await confirm({
+                                  title: "Delete stock order",
+                                  message:
+                                    "Delete this stock order? Its documents and history stay in the audit trail.",
+                                  confirmLabel: "Delete",
+                                  tone: "danger",
+                                });
+                                if (!ok) return;
                                 await stockService.remove(s.id);
                                 refresh();
                               }}
@@ -335,6 +345,7 @@ export function StockPage() {
       {previewDoc && (
         <DocumentPreviewModal
           title={previewDoc.label}
+          fileName={previewDoc.label}
           url={documentPrintUrl(previewDoc.id)}
           onClose={() => setPreviewDoc(null)}
         />
@@ -355,6 +366,7 @@ export function StockPage() {
       )}
 
       {historyFor && <StockHistoryPanel stock={historyFor} onClose={() => setHistoryFor(null)} />}
+      {dialog}
     </div>
   );
 }

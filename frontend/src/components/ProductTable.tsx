@@ -23,6 +23,8 @@ export function ProductTable({
   canDelete = true,
 }: Props) {
   const { uoms, currencies } = useMasterData();
+  // In-app confirmation — never a native browser dialog.
+  const { confirm, dialog } = useConfirm();
 
   const uomMap = useMemo(
     () => Object.fromEntries(uoms.map((u) => [u.id, u.code])),
@@ -134,8 +136,14 @@ export function ProductTable({
                         {canDelete && (
                           <button
                             className="btn-danger !py-1 !px-2 text-xs"
-                            onClick={() => {
-                              if (confirm(`Delete ${p.productCode}?`)) onDelete(p.id);
+                            onClick={async () => {
+                              const ok = await confirm({
+                                title: 'Delete product',
+                                message: `Delete ${p.productCode}? This cannot be undone.`,
+                                confirmLabel: 'Delete',
+                                tone: 'danger',
+                              });
+                              if (ok) onDelete(p.id);
                             }}
                           >
                             Delete
@@ -149,6 +157,7 @@ export function ProductTable({
           </tbody>
         </table>
       </div>
+      {dialog}
     </div>
   );
 }

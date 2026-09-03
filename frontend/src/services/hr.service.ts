@@ -93,7 +93,7 @@ export const employeesService = {
   async deleteDocument(id: string, docId: string) {
     await api.delete(`/employees/${id}/documents/${docId}`);
   },
-  /** Streams the file through an authenticated fetch, then opens it locally. */
+  /** Streams the file through an authenticated fetch, then saves it locally. */
   async openDocument(id: string, doc: EmployeeDocument) {
     const res = await fetch(
       `${api.defaults.baseURL}/employees/${id}/documents/${doc.id}/file`,
@@ -102,7 +102,12 @@ export const employeesService = {
     if (!res.ok) throw new Error('Could not download that document');
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
-    window.open(url, '_blank', 'noopener');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = doc.file_name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   },
 };

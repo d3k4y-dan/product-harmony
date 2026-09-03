@@ -383,18 +383,6 @@ function BarcodePanel({ value, code }: { value: string; code: string }) {
   const getSvg = (): SVGSVGElement | null =>
     wrapRef.current?.querySelector('svg') ?? null;
 
-  const handlePrint = () => {
-    const svg = getSvg();
-    if (!svg) return;
-    const markup = new XMLSerializer().serializeToString(svg);
-    const win = window.open('', '_blank', 'width=480,height=360');
-    if (!win) return;
-    win.document.write(
-      `<html><head><title>Barcode ${code}</title></head><body style="display:flex;align-items:center;justify-content:center;height:100vh;margin:0;font-family:sans-serif;"><div style="text-align:center"><div style="font-size:14px;margin-bottom:8px">${code}</div>${markup}</div><script>window.onload=()=>{window.print();setTimeout(()=>window.close(),300);}</script></body></html>`,
-    );
-    win.document.close();
-  };
-
   const handleDownloadSvg = () => {
     const svg = getSvg();
     if (!svg) return;
@@ -435,9 +423,6 @@ function BarcodePanel({ value, code }: { value: string; code: string }) {
         <ProductBarcode value={value} height={100} width={2.4} fontSize={16} />
       </div>
       <div className="mt-4 flex flex-wrap justify-center gap-2">
-        <button type="button" className="btn-ghost !py-1 !px-3 text-xs" onClick={handlePrint}>
-          Print
-        </button>
         <button type="button" className="btn-ghost !py-1 !px-3 text-xs" onClick={handleDownloadSvg}>
           Download SVG
         </button>

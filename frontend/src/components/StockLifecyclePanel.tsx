@@ -318,6 +318,7 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
       {previewDoc && (
         <DocumentPreviewModal
           title={previewDoc.label}
+          fileName={previewDoc.label}
           url={documentPrintUrl(previewDoc.id)}
           onClose={() => setPreviewDoc(null)}
         />
