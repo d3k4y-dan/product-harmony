@@ -1,7 +1,8 @@
 {
   "//": "The real applications live in frontend/ and backend/, each with its own tsconfig. This root config intentionally compiles nothing.",
-  "files": [],
-  "include": [],
+  "include": [
+    "no-such-dir/**/*"
+  ],
   "compilerOptions": {
     "target": "ES2022",
     "jsx": "react-jsx",
