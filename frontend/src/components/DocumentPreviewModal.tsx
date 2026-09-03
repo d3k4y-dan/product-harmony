@@ -56,9 +56,9 @@ export function DocumentPreviewModal({
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(href), 30_000);
-      toast.success(`${slug}.html downloaded`);
+      toast('success', `${slug}.html downloaded`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Download failed');
+      toast('error', e instanceof Error ? e.message : 'Download failed');
     } finally {
       setSaving(false);
     }
