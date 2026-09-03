@@ -13,6 +13,7 @@ import {
   Min,
 } from 'class-validator';
 import { LEAVE_TYPES, type LeaveType } from '../leave.entity';
+import { IsNotBeforeDate } from '../../common/date-range';
 
 export class ApplyLeaveDto {
   /** Admin/manager may file on behalf of someone else; otherwise ignored. */
@@ -31,6 +32,7 @@ export class ApplyLeaveDto {
 
   @ApiProperty({ example: '2026-03-05' })
   @IsDateString()
+  @IsNotBeforeDate('from_date', { message: 'The end date cannot be before the start date' })
   to_date!: string;
 
   @ApiProperty()

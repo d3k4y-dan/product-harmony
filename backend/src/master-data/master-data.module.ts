@@ -23,6 +23,23 @@ export class MasterDataModule implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
+    try {
+      await this.seedAll();
+    } catch (err) {
+      const e = err as { code?: string };
+      if (e.code === 'ER_NO_SUCH_TABLE') {
+        // eslint-disable-next-line no-console
+        console.warn(
+          '[seed] master-data tables are missing — skipping seed. ' +
+            'Set DB_SYNC=true (or run migrations) so the schema is created.',
+        );
+        return;
+      }
+      throw err;
+    }
+  }
+
+  private async seedAll() {
     await this.seed(this.deptRepo, 'code', [
       { code: 'GRO', name: 'Grocery', location: 'Aisle 1' },
       { code: 'BAK', name: 'Bakery', location: 'Aisle 2' },

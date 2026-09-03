@@ -14,6 +14,7 @@ export const LEAVE_TYPE_LABEL: Record<LeaveType, string> = {
 export const LEAVE_STATUSES = [
   'pending_supervisor',
   'pending_manager',
+  'pending_admin',
   'approved',
   'rejected',
   'cancelled',
@@ -23,6 +24,7 @@ export type LeaveStatus = (typeof LEAVE_STATUSES)[number];
 export const LEAVE_STATUS_LABEL: Record<LeaveStatus, string> = {
   pending_supervisor: 'Awaiting supervisor',
   pending_manager: 'Awaiting manager',
+  pending_admin: 'Awaiting admin',
   approved: 'Approved',
   rejected: 'Rejected',
   cancelled: 'Cancelled',
@@ -31,6 +33,7 @@ export const LEAVE_STATUS_LABEL: Record<LeaveStatus, string> = {
 export const LEAVE_STATUS_TONE: Record<LeaveStatus, string> = {
   pending_supervisor: 'bg-gold-50 text-ink border-gold-200',
   pending_manager: 'bg-gold-50 text-ink border-gold-200',
+  pending_admin: 'bg-gold-50 text-ink border-gold-200',
   approved: 'bg-forest-50 text-forest-500 border-forest-100',
   rejected: 'bg-brown-50 text-brown-600 border-brown-200',
   cancelled: 'bg-paper-warm text-brown-600 border-brown-200',
@@ -57,6 +60,9 @@ export interface LeaveRequestRow {
   manager_by: string | null;
   manager_at: string | null;
   manager_note: string | null;
+  decided_by: string | null;
+  decided_by_role: string | null;
+  decided_at: string | null;
   created_at: string;
 }
 
@@ -138,4 +144,39 @@ export interface UpsertWorkCalendarPayload {
   working_days: number;
   public_holidays?: number;
   notes?: string;
+}
+
+/** Where a payroll run took its working-days figure from. */
+export type CalendarSource = 'calendar' | 'previous-calendar' | 'default';
+
+export interface WorkingDaysResolution {
+  working_days: number;
+  source: CalendarSource;
+  source_period: string | null;
+}
+
+export interface PayrollTestRun {
+  request_id: string;
+  period: string;
+  dry_run: boolean;
+  calendar: WorkingDaysResolution;
+  would_create: number;
+  would_skip: { employee_code: string; reason: string }[];
+  summary: string;
+}
+
+export interface PayrollRunLog {
+  id: string;
+  request_id: string;
+  period: string;
+  trigger_type: 'scheduled' | 'manual' | 'test';
+  calendar_source: CalendarSource;
+  source_period: string | null;
+  working_days: number;
+  created_count: number;
+  skipped_count: number;
+  dry_run: boolean;
+  summary: string | null;
+  actor: string | null;
+  created_at: string;
 }

@@ -118,8 +118,18 @@ export class Payslip {
   @Column({ name: 'paid_at', type: 'datetime', precision: 6, nullable: true })
   paid_at!: Date | null;
 
+  /** Reason captured when the payslip is cancelled. */
+  @Column({ name: 'cancel_reason', type: 'text', nullable: true })
+  cancel_reason!: string | null;
+
+  /** Soft deletion marker — rows are never physically removed. */
+  @Index()
+  @Column({ name: 'deleted_at', type: 'datetime', precision: 6, nullable: true })
+  deleted_at!: Date | null;
+
   @Column({ type: 'text', nullable: true })
   notes!: string | null;
+
 
   @CreateDateColumn({ name: 'created_at', type: 'datetime', precision: 6 })
   created_at!: Date;

@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useState, type ComponentType, type SVGProps } from 'react';
 import { useAuth } from '../hooks/useAuth';
+import { ConfirmDialog } from '../components/Dialog';
 import { usePermissions } from '../hooks/usePermissions';
 import {
   IconBox,
@@ -42,6 +43,7 @@ export function DashboardLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   // Icon-only rail on desktop, persisted between visits.
   const [railCollapsed, setRailCollapsed] = useState(
     () => typeof window !== 'undefined' && window.localStorage.getItem(COLLAPSE_KEY) === '1',
@@ -88,6 +90,7 @@ export function DashboardLayout() {
           { to: '/my-profile', label: 'My profile', icon: IconIdCard },
           { to: '/my-attendance', label: 'Check in / out', icon: IconClock },
           { to: '/leave', label: 'Leave', icon: IconCalendar, end: true },
+          { to: '/resignations', label: 'Resignation', icon: IconIdCard },
         ],
       },
       ...(operations.length ? [{ title: 'Operations', icon: IconLayers, items: operations }] : []),
@@ -97,7 +100,11 @@ export function DashboardLayout() {
             {
               title: 'People',
               icon: IconUsers,
-              items: [{ to: '/leave/settings', label: 'Leave settings', icon: IconShield }],
+              items: [
+                { to: '/leave/approvals', label: 'Leave approvals', icon: IconCalendar },
+                { to: '/resignations', label: 'Resignations', icon: IconIdCard },
+                { to: '/leave/settings', label: 'Leave settings', icon: IconShield },
+              ],
             },
           ]
         : []),
@@ -109,9 +116,12 @@ export function DashboardLayout() {
               items: [
                 { to: '/employees', label: 'Employees', icon: IconIdCard },
                 { to: '/attendance', label: 'Attendance', icon: IconClock },
+                { to: '/leave/approvals', label: 'Leave approvals', icon: IconCalendar },
+                { to: '/resignations', label: 'Resignations', icon: IconIdCard },
                 { to: '/leave/settings', label: 'Leave settings', icon: IconShield },
               ],
             },
+
             {
               title: 'Finance',
               icon: IconWallet,
@@ -258,11 +268,7 @@ export function DashboardLayout() {
           }`}
           title="Sign out"
 
-          onClick={() => {
-            closeMobile();
-            logout();
-            navigate('/login');
-          }}
+          onClick={() => setConfirmSignOut(true)}
         >
           {collapsed ? '⎋' : 'Sign out'}
         </button>
@@ -338,6 +344,22 @@ export function DashboardLayout() {
           <Outlet />
         </main>
       </div>
+
+      {confirmSignOut && (
+        <ConfirmDialog
+          title="Sign out"
+          message="Are you sure you want to sign out?"
+          confirmLabel="Yes, sign out"
+          tone="danger"
+          onCancel={() => setConfirmSignOut(false)}
+          onConfirm={() => {
+            setConfirmSignOut(false);
+            closeMobile();
+            logout();
+            navigate('/login');
+          }}
+        />
+      )}
     </div>
   );
 }

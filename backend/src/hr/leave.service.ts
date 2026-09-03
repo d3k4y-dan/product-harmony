@@ -18,13 +18,10 @@ import { DEFAULT_LEAVE_POLICY, RoleLeavePolicy } from './leave-policy.entity';
 import { EmployeeProfile } from './employee-profile.entity';
 import { Role, type RoleCode } from '../master-data/role.entity';
 import { ApplyLeaveDto, DecideLeaveDto, UpdateLeavePolicyDto } from './dto/leave.dto';
+import { canDecide, MANAGER_ROLES, routeStatus, SUPERVISOR_ROLES } from './leave.rules';
+import { isIsoDate, isSameOrAfter } from '../common/date-range';
 
 const DAY_MS = 86_400_000;
-
-/** Roles that may act on the first (supervisor) approval step. */
-const SUPERVISOR_ROLES: RoleCode[] = ['supervisor', 'manager', 'admin'];
-/** Roles that may give the final sign-off. */
-const MANAGER_ROLES: RoleCode[] = ['manager', 'admin'];
 
 export interface LeaveActor {
   id: string;
@@ -284,7 +281,9 @@ export class LeaveService implements OnModuleInit {
 
     if (employee.employment_status === 'terminated')
       throw new BadRequestException('Leave cannot be filed for a terminated employee');
-    if (dto.to_date < dto.from_date)
+    if (!isIsoDate(dto.from_date) || !isIsoDate(dto.to_date))
+      throw new BadRequestException('Dates must be real calendar dates in YYYY-MM-DD format');
+    if (!isSameOrAfter(dto.to_date, dto.from_date))
       throw new BadRequestException('The end date cannot be before the start date');
 
     const rawDays = dayCount(dto.from_date, dto.to_date);
@@ -297,7 +296,7 @@ export class LeaveService implements OnModuleInit {
       .createQueryBuilder('l')
       .where('l.employee_id = :id', { id: employee.id })
       .andWhere('l.status IN (:...alive)', {
-        alive: ['pending_supervisor', 'pending_manager', 'approved'],
+        alive: ['pending_supervisor', 'pending_manager', 'pending_admin', 'approved'],
       })
       .andWhere('l.from_date <= :to AND l.to_date >= :from', {
         to: dto.to_date,
@@ -318,6 +317,15 @@ export class LeaveService implements OnModuleInit {
     const unpaidUnits = Math.max(0, units - remaining);
     const unpaidDays = dto.leave_type === 'short' ? unpaidUnits * SHORT_LEAVE_DAY_FRACTION : unpaidUnits;
 
+    // Approval routing depends on who the leave is for:
+    //  - admin        -> no approval needed, auto approved
+    //  - manager      -> needs an admin sign-off
+    //  - everyone else-> a single supervisor-or-above sign-off
+    const applicantRole = (
+      onBehalf ? (await this.employeeWithRole(employee.id)).user?.role?.code : actor.role
+    ) as RoleCode | null ?? 'employee';
+    const status: LeaveStatus = routeStatus(applicantRole);
+
     const saved = await this.repo.save(
       this.repo.create({
         employee_id: employee.id,
@@ -328,7 +336,10 @@ export class LeaveService implements OnModuleInit {
         units: units.toFixed(2),
         unpaid_days: unpaidDays.toFixed(2),
         reason: dto.reason.trim(),
-        status: 'pending_supervisor',
+        status,
+        decided_by: status === 'approved' ? actor.name : null,
+        decided_by_role: status === 'approved' ? applicantRole : null,
+        decided_at: status === 'approved' ? new Date() : null,
         created_by: actor.name,
         updated_by: actor.name,
       }),
@@ -342,34 +353,55 @@ export class LeaveService implements OnModuleInit {
     return this.enrich(r);
   }
 
-  /** Supervisor sign-off, then manager sign-off. Rejection ends the request. */
+  /**
+   * A single sign-off decides the request. Supervisors and above can clear a
+   * normal request outright; a manager's own leave waits for an admin. The
+   * deciding user and their role are both recorded.
+   */
   async decide(id: string, dto: DecideLeaveDto, actor: LeaveActor) {
     const req = await this.repo.findOne({ where: { id } });
     if (!req) throw new NotFoundException('Leave request not found');
     const role = actor.role ?? 'employee';
+    const note = dto.note?.trim() || null;
 
-    if (req.status === 'pending_supervisor') {
-      if (!SUPERVISOR_ROLES.includes(role))
-        throw new ForbiddenException('Only a supervisor or above can review this stage');
-      req.supervisor_by = actor.name;
-      req.supervisor_at = new Date();
-      req.supervisor_note = dto.note?.trim() || null;
-      req.status = dto.action === 'approve' ? 'pending_manager' : 'rejected';
-    } else if (req.status === 'pending_manager') {
-      if (!MANAGER_ROLES.includes(role))
-        throw new ForbiddenException('Only a manager or admin can give the final approval');
-      req.manager_by = actor.name;
-      req.manager_at = new Date();
-      req.manager_note = dto.note?.trim() || null;
-      req.status = dto.action === 'approve' ? 'approved' : 'rejected';
-    } else {
-      throw new BadRequestException(`A ${req.status} request can no longer be reviewed`);
+    // Nobody signs off their own leave, whatever their role.
+    const ownProfile = await this.empRepo.findOne({ where: { user_id: actor.id } });
+    const check = canDecide(req.status, role, ownProfile?.id === req.employee_id);
+    if (!check.ok) {
+      if (check.kind === 'forbidden') throw new ForbiddenException(check.reason);
+      throw new BadRequestException(check.reason);
     }
 
-    if (dto.action === 'reject') req.rejection_reason = dto.note?.trim() || 'No reason given';
+    if (check.step === 'admin') {
+      req.manager_by = actor.name;
+      req.manager_at = new Date();
+      req.manager_note = note;
+    } else {
+      req.supervisor_by = actor.name;
+      req.supervisor_at = new Date();
+      req.supervisor_note = note;
+    }
+
+    req.status = dto.action === 'approve' ? 'approved' : 'rejected';
+    req.decided_by = actor.name;
+    req.decided_by_role = role;
+    req.decided_at = new Date();
+    if (dto.action === 'reject') req.rejection_reason = note || 'No reason given';
     req.updated_by = actor.name;
     await this.repo.save(req);
     return this.findOne(id);
+  }
+
+  /** Everyone whose approved leave covers a given day. */
+  async onLeave(date = new Date().toISOString().slice(0, 10)) {
+    if (!isIsoDate(date)) throw new BadRequestException('Date must be in YYYY-MM-DD format');
+    const rows = await this.repo
+      .createQueryBuilder('l')
+      .where('l.status = :status', { status: 'approved' })
+      .andWhere('l.from_date <= :date AND l.to_date >= :date', { date })
+      .orderBy('l.from_date', 'ASC')
+      .getMany();
+    return rows.map((r) => this.enrich(r));
   }
 
   /** An employee may withdraw their own request while it is still pending. */

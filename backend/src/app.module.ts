@@ -13,6 +13,8 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { HrModule } from './hr/hr.module';
 import { SalesModule } from './sales/sales.module';
 import { InventoryModule } from './inventory/inventory.module';
+import { HealthModule } from './health/health.module';
+import { QueueModule } from './queue/queue.module';
 
 
 
@@ -48,6 +50,8 @@ import { InventoryModule } from './inventory/inventory.module';
     HrModule,
     SalesModule,
     InventoryModule,
+    HealthModule,
+    QueueModule.register(),
   ],
 })
 export class AppModule {}

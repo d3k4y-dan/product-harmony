@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react';
+import { useConfirm } from './Dialog';
 
 export interface DocRow {
   id: string;
@@ -35,6 +36,7 @@ export function DocumentUploader<T extends string>({
   onDelete,
   onDownload,
 }: Props<T>) {
+  const { confirm, dialog } = useConfirm();
   const [docType, setDocType] = useState<T>(docTypes[0]);
   const [referenceNo, setReferenceNo] = useState('');
   const [issueDate, setIssueDate] = useState('');
@@ -105,7 +107,12 @@ export function DocumentUploader<T extends string>({
                 className="input"
                 type="date"
                 value={issueDate}
-                onChange={(e) => setIssueDate(e.target.value)}
+                max={expiryDate || undefined}
+                onChange={(e) => {
+                  setIssueDate(e.target.value);
+                  if (expiryDate && e.target.value && expiryDate < e.target.value)
+                    setExpiryDate(e.target.value);
+                }}
               />
             </div>
             <div>
@@ -114,6 +121,7 @@ export function DocumentUploader<T extends string>({
                 className="input"
                 type="date"
                 value={expiryDate}
+                min={issueDate || undefined}
                 onChange={(e) => setExpiryDate(e.target.value)}
               />
             </div>
@@ -182,9 +190,15 @@ export function DocumentUploader<T extends string>({
                         type="button"
                         className="btn-danger !py-1 !px-2 text-xs ml-2"
                         onClick={() => {
-                          if (window.confirm(`Delete "${d.file_name}"?`)) {
-                            void onDelete(d.id);
-                          }
+                          void (async () => {
+                            const ok = await confirm({
+                              title: 'Delete document',
+                              message: `Delete "${d.file_name}"?`,
+                              confirmLabel: 'Delete',
+                              tone: 'danger',
+                            });
+                            if (ok) await onDelete(d.id);
+                          })();
                         }}
                       >
                         Delete
@@ -204,6 +218,7 @@ export function DocumentUploader<T extends string>({
           </tbody>
         </table>
       </div>
+      {dialog}
     </div>
   );
 }

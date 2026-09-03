@@ -6,7 +6,9 @@ import type {
   LeavePolicyUsage,
   LeaveRequestRow,
   LeaveType,
+  PayrollRunLog,
   PayrollSettings,
+  PayrollTestRun,
   UpdatePayrollSettingsPayload,
   UpsertWorkCalendarPayload,
   WorkCalendar,
@@ -17,6 +19,11 @@ export const leaveService = {
     const { data } = await api.get<LeaveRequestRow[]>('/leaves', {
       params: { ...params, mine: params.mine ? 'true' : undefined },
     });
+    return data;
+  },
+  /** Everyone on approved leave for a given day (defaults to today). */
+  async onLeave(date?: string) {
+    const { data } = await api.get<LeaveRequestRow[]>('/leaves/on-leave', { params: { date } });
     return data;
   },
   async balances(employee_id?: string) {
@@ -77,6 +84,16 @@ export const payrollSettingsService = {
   },
   async removeCalendar(id: string) {
     await api.delete(`/payroll/settings/calendars/${id}`);
+  },
+  /** Dry run: reports the calendar source without writing payslips. */
+  async testRun(period?: string) {
+    const { data } = await api.post<PayrollTestRun>('/payroll/settings/test-run', { period });
+    return data;
+  },
+  /** Audit trail of every payroll generation attempt. */
+  async logs() {
+    const { data } = await api.get<PayrollRunLog[]>('/payroll/settings/logs');
+    return data;
   },
   /** Manual trigger of the scheduled payroll run. */
   async run(period?: string) {

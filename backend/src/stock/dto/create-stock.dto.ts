@@ -11,6 +11,7 @@ import {
   Min,
 } from 'class-validator';
 import { STOCK_STATUSES, StockStatus } from '../stock.entity';
+import { IsNotBeforeDate } from '../../common/date-range';
 
 export class CreateStockDto {
   @ApiProperty({ description: 'Product being stocked' })
@@ -45,6 +46,9 @@ export class CreateStockDto {
 
   @ApiProperty({ example: '2027-01-15', description: 'YYYY-MM-DD — required' })
   @IsDateString({}, { message: 'Expiry date is required (YYYY-MM-DD)' })
+  @IsNotBeforeDate('manufacture_date', {
+    message: 'Expiry date cannot be earlier than the manufacture date',
+  })
   expiry_date!: string;
 
 

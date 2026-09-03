@@ -75,7 +75,7 @@ export class CustomersController {
   @Post()
   @Roles('admin', 'manager', 'sales')
   create(@Body() dto: CreateCustomerDto, @Req() req: AuthedRequest) {
-    return this.service.create(dto, req.user.email);
+    return this.service.create(dto, req.user.id);
   }
 
   @Patch(':id')
@@ -85,7 +85,7 @@ export class CustomersController {
     @Body() dto: UpdateCustomerDto,
     @Req() req: AuthedRequest,
   ) {
-    return this.service.update(id, dto, req.user.email);
+    return this.service.update(id, dto, req.user.id);
   }
 
   @Delete(':id')
@@ -144,7 +144,7 @@ export class CustomersController {
       id,
       file,
       { doc_type, reference_no, issue_date, expiry_date },
-      req.user.email,
+      req.user.id,
     );
   }
 

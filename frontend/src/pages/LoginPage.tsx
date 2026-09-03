@@ -69,7 +69,7 @@ export function LoginPage() {
         <div className="text-xs text-paper/50">© {new Date().getFullYear()} Product Manager</div>
       </div>
 
-      <div className="flex items-center justify-center p-4 sm:p-8">
+      <main className="flex items-center justify-center p-4 sm:p-8">
         <form onSubmit={onSubmit} noValidate className="card w-full max-w-md p-6 sm:p-8">
           <h2 className="text-2xl text-ink">Sign in</h2>
           <p className="text-sm text-brown-500 mt-1">Welcome back.</p>
@@ -126,7 +126,7 @@ export function LoginPage() {
             {loading ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
-      </div>
+      </main>
     </div>
   );
 }

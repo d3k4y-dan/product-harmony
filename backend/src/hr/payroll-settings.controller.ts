@@ -42,7 +42,7 @@ export class PayrollSettingsController {
 
   @Patch()
   update(@Body() dto: UpdatePayrollSettingsDto, @Req() req: AuthedRequest) {
-    return this.service.update(dto, req.user.name);
+    return this.service.update(dto, req.user.id);
   }
 
   @Get('calendars')
@@ -52,7 +52,7 @@ export class PayrollSettingsController {
 
   @Post('calendars')
   upsertCalendar(@Body() dto: UpsertWorkCalendarDto, @Req() req: AuthedRequest) {
-    return this.service.upsertCalendar(dto, req.user.name);
+    return this.service.upsertCalendar(dto, req.user.id);
   }
 
   @Delete('calendars/:id')
@@ -63,6 +63,18 @@ export class PayrollSettingsController {
   /** Run the scheduled payroll immediately for a period (dry manual trigger). */
   @Post('run')
   run(@Body() body: { period?: string }, @Req() req: AuthedRequest) {
-    return this.payroll.runScheduled(body?.period, req.user.name);
+    return this.payroll.runScheduled(body?.period, req.user.id, 'manual');
+  }
+
+  /** Test generation — reports the calendar source used, writes no payslips. */
+  @Post('test-run')
+  testRun(@Body() body: { period?: string }, @Req() req: AuthedRequest) {
+    return this.payroll.previewRun(body?.period, req.user.id);
+  }
+
+  /** Audit trail of every payroll generation attempt. */
+  @Get('logs')
+  logs() {
+    return this.service.logs();
   }
 }

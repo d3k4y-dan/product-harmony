@@ -65,13 +65,13 @@ export class InventoryController {
   @Post('adjustments')
   @Roles('admin', 'manager', 'warehouse')
   createAdjustment(@Body() dto: CreateAdjustmentDto, @Req() req: AuthedRequest) {
-    return this.adjustments.create(dto, req.user.email);
+    return this.adjustments.create(dto, req.user.id);
   }
 
   @Delete('adjustments/:id')
   @Roles('admin', 'manager')
   voidAdjustment(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: AuthedRequest) {
-    return this.adjustments.remove(id, req.user.email);
+    return this.adjustments.remove(id, req.user.id);
   }
 
   @Get(':productId/movements')

@@ -95,3 +95,59 @@ export class WorkCalendar {
   @Column({ name: 'updated_by', type: 'varchar', length: 255, nullable: true })
   updated_by!: string | null;
 }
+
+/** Where the working-days figure used by a payroll run came from. */
+export type CalendarSource = 'calendar' | 'previous-calendar' | 'default';
+
+/**
+ * Audit trail of every payroll generation attempt (scheduled, manual or test)
+ * so it is always visible which month was generated and which calendar data
+ * the amounts were based on.
+ */
+@Entity({ name: 'payroll_run_logs' })
+export class PayrollRunLog {
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
+
+  /** Correlates every line of one run; surfaced in the UI and the logs. */
+  @Index()
+  @Column({ name: 'request_id', type: 'varchar', length: 36 })
+  request_id!: string;
+
+  @Index()
+  @Column({ type: 'varchar', length: 7 })
+  period!: string;
+
+  /** scheduled | manual | test */
+  @Column({ name: 'trigger_type', type: 'varchar', length: 16 })
+  trigger_type!: string;
+
+  @Column({ name: 'calendar_source', type: 'varchar', length: 24 })
+  calendar_source!: string;
+
+  /** The month the working days were actually taken from, when not the period. */
+  @Column({ name: 'source_period', type: 'varchar', length: 7, nullable: true })
+  source_period!: string | null;
+
+  @Column({ name: 'working_days', type: 'int' })
+  working_days!: number;
+
+  @Column({ name: 'created_count', type: 'int', default: 0 })
+  created_count!: number;
+
+  @Column({ name: 'skipped_count', type: 'int', default: 0 })
+  skipped_count!: number;
+
+  /** A test generation records what would happen without writing payslips. */
+  @Column({ name: 'dry_run', type: 'boolean', default: false })
+  dry_run!: boolean;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  summary!: string | null;
+
+  @Column({ name: 'actor', type: 'varchar', length: 255, nullable: true })
+  actor!: string | null;
+
+  @CreateDateColumn({ name: 'created_at', type: 'datetime', precision: 6 })
+  created_at!: Date;
+}

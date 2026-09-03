@@ -68,7 +68,7 @@ export class SalesController {
   @Post()
   @Roles('admin', 'manager', 'sales')
   create(@Body() dto: CreateSalesOrderDto, @Req() req: AuthedRequest) {
-    return this.service.create(dto, req.user.email);
+    return this.service.create(dto, req.user.id);
   }
 
   @Patch(':id')
@@ -78,7 +78,7 @@ export class SalesController {
     @Body() dto: UpdateSalesOrderDto,
     @Req() req: AuthedRequest,
   ) {
-    return this.service.update(id, dto, req.user.email);
+    return this.service.update(id, dto, req.user.id);
   }
 
   @Post(':id/status')
@@ -88,7 +88,7 @@ export class SalesController {
     @Body() dto: ChangeSalesStatusDto,
     @Req() req: AuthedRequest,
   ) {
-    return this.service.changeStatus(id, dto, req.user.email);
+    return this.service.changeStatus(id, dto, req.user.id);
   }
 
   @Get(':id/payments')
@@ -103,7 +103,7 @@ export class SalesController {
     @Body() dto: RecordSalesPaymentDto,
     @Req() req: AuthedRequest,
   ) {
-    return this.service.recordPayment(id, dto, req.user.email);
+    return this.service.recordPayment(id, dto, req.user.id);
   }
 
   /** Supervisor sign-off that credit funds actually arrived. */
@@ -115,7 +115,7 @@ export class SalesController {
     @Body() dto: DecideCreditDto,
     @Req() req: AuthedRequest,
   ) {
-    return this.service.decideCredit(id, paymentId, 'received', req.user.email, dto?.note);
+    return this.service.decideCredit(id, paymentId, 'received', req.user.id, dto?.note);
   }
 
   /** Funds never arrived — flags the order as high priority. */
@@ -127,7 +127,7 @@ export class SalesController {
     @Body() dto: DecideCreditDto,
     @Req() req: AuthedRequest,
   ) {
-    return this.service.decideCredit(id, paymentId, 'not_received', req.user.email, dto?.note);
+    return this.service.decideCredit(id, paymentId, 'not_received', req.user.id, dto?.note);
   }
 
   @Post(':id/payments/:paymentId/cancel')
@@ -138,12 +138,12 @@ export class SalesController {
     @Body() dto: DecideCreditDto,
     @Req() req: AuthedRequest,
   ) {
-    return this.service.decideCredit(id, paymentId, 'cancelled', req.user.email, dto?.note);
+    return this.service.decideCredit(id, paymentId, 'cancelled', req.user.id, dto?.note);
   }
 
   @Delete(':id')
   @Roles('admin', 'manager')
   remove(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: AuthedRequest) {
-    return this.service.remove(id, req.user.email);
+    return this.service.remove(id, req.user.id);
   }
 }

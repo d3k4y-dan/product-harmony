@@ -28,6 +28,7 @@ export const LEAVE_TYPE_LABEL: Record<LeaveType, string> = {
 export type LeaveStatus =
   | 'pending_supervisor'
   | 'pending_manager'
+  | 'pending_admin'
   | 'approved'
   | 'rejected'
   | 'cancelled';
@@ -35,6 +36,7 @@ export type LeaveStatus =
 export const LEAVE_STATUSES: LeaveStatus[] = [
   'pending_supervisor',
   'pending_manager',
+  'pending_admin',
   'approved',
   'rejected',
   'cancelled',
@@ -97,6 +99,14 @@ export class LeaveRequest {
   manager_at!: Date | null;
   @Column({ name: 'manager_note', type: 'varchar', length: 255, nullable: true })
   manager_note!: string | null;
+
+  /** Who finally decided the request, and with what role. */
+  @Column({ name: 'decided_by', type: 'varchar', length: 255, nullable: true })
+  decided_by!: string | null;
+  @Column({ name: 'decided_by_role', type: 'varchar', length: 32, nullable: true })
+  decided_by_role!: string | null;
+  @Column({ name: 'decided_at', type: 'datetime', precision: 6, nullable: true })
+  decided_at!: Date | null;
 
   @Column({ name: 'rejection_reason', type: 'varchar', length: 255, nullable: true })
   rejection_reason!: string | null;

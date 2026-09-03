@@ -88,7 +88,7 @@ export function Combobox({
     <div className="relative" ref={wrapRef}>
       <input
         id={id}
-        className="input"
+        className="input input-combo"
         role="combobox"
         aria-expanded={open}
         aria-autocomplete="list"
@@ -126,7 +126,7 @@ export function Combobox({
         <button
           type="button"
           aria-label="Clear selection"
-          className="absolute right-2 top-1/2 -translate-y-1/2 text-brown-400 hover:text-ink text-sm"
+          className="absolute right-8 top-1/2 -translate-y-1/2 text-brown-400 hover:text-ink text-sm"
           onClick={() => commit('')}
         >
           ×

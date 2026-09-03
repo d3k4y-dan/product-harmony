@@ -4,6 +4,8 @@ import * as bcrypt from 'bcryptjs';
 import { UsersService } from '../users/users.service';
 import { LoginDto } from './dto/login.dto';
 import type { RoleCode } from '../master-data/role.entity';
+import { BOOTSTRAP_ADMIN_EMAIL } from '../users/bootstrap';
+
 
 @Injectable()
 export class AuthService {
@@ -24,8 +26,11 @@ export class AuthService {
       email: user.email,
       name: user.name,
       role: user.role ? { id: user.role.id, code: user.role.code, name: user.role.name } : null,
+      // Temporary bootstrap account: the UI locks it to first-admin setup only.
+      is_bootstrap: user.email === BOOTSTRAP_ADMIN_EMAIL,
     };
   }
+
 
   private sign(user: { id: string; email: string; name: string; role?: { code: RoleCode } | null }) {
     return this.jwt.sign({

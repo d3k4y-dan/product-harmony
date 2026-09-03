@@ -52,13 +52,13 @@ export class PayrollController {
 
   @Post('payslips')
   generate(@Body() dto: GeneratePayslipDto, @Req() req: AuthedRequest) {
-    return this.service.generate(dto, req.user.email);
+    return this.service.generate(dto, req.user.id);
   }
 
   /** Bulk run for one role — common values entered once. */
   @Post('payslips/bulk')
   generateBulk(@Body() dto: BulkGeneratePayslipDto, @Req() req: AuthedRequest) {
-    return this.service.generateBulk(dto, req.user.email);
+    return this.service.generateBulk(dto, req.user.id);
   }
 
 
@@ -68,12 +68,12 @@ export class PayrollController {
     @Body() dto: UpdatePayslipStatusDto,
     @Req() req: AuthedRequest,
   ) {
-    return this.service.setStatus(id, dto.status, req.user.email);
+    return this.service.setStatus(id, dto.status, req.user.id, dto.cancel_reason);
   }
 
   @Delete('payslips/:id')
   @Roles('admin')
-  remove(@Param('id', new ParseUUIDPipe()) id: string) {
-    return this.service.remove(id);
+  remove(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: AuthedRequest) {
+    return this.service.remove(id, req.user.id);
   }
 }

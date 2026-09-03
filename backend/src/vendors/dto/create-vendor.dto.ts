@@ -12,11 +12,11 @@ import {
   Min,
 } from 'class-validator';
 import { PAYMENT_TERMS, type PaymentTerm } from '../vendor.entity';
+import { IsKsaMobile } from '../../common/phone';
 
 // KSA validation regex
 const CR_RE = /^\d{10}$/;
 const VAT_RE = /^3\d{13}3$/;
-const PHONE_RE = /^\+9665\d{8}$/;
 const IBAN_RE = /^SA\d{22}$/;
 const NAT_ADDR_RE = /^[A-Z]{4}\d{4}$/;
 
@@ -63,8 +63,8 @@ export class CreateVendorDto {
 
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(255) contact_person?: string;
 
-  @ApiProperty({ example: '+966501234567' })
-  @Matches(PHONE_RE, { message: 'phone must be a KSA mobile in the form +9665XXXXXXXX' })
+  @ApiProperty({ example: '0501234567' })
+  @IsKsaMobile('Phone must be 10 digits starting with 05 (e.g. 0501234567)')
   phone!: string;
 
   @ApiPropertyOptional()

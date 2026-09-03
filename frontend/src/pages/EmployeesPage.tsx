@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import { employeesService } from '../services/hr.service';
 import { masterDataService } from '../services/masterData.service';
 import { usePermissions } from '../hooks/usePermissions';
+import { useAuth } from '../hooks/useAuth';
 import { toast } from '../lib/toast';
-import { EMAIL_RE, HELP, KSA } from '../lib/validators';
+import { EMAIL_RE, HELP, KSA, isKsaMobileLocal, MOBILE_HELP, toLocalMobile } from '../lib/validators';
 import { notifyApiError, type ApiError } from '../services/api';
 import type { Currency, Department, Role, RoleCode } from '../types/product';
 import {
@@ -89,6 +90,9 @@ function Field({
 export function EmployeesPage() {
   const { canManageUsers, isAdmin, isManager } = usePermissions();
   const canEdit = isAdmin || isManager;
+  const { user, logout } = useAuth();
+  /** First run: the temporary account may only create the real admin. */
+  const setupMode = !!user?.is_bootstrap;
 
   const [rows, setRows] = useState<Employee[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
@@ -227,6 +231,12 @@ export function EmployeesPage() {
         notifyApiError(e, 'Could not load master data');
       }
       await load();
+      if (setupMode) {
+        setEditing(null);
+        setErrors({});
+        setForm({ ...EMPTY, role: 'admin' });
+        setModalOpen(true);
+      }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canManageUsers]);
@@ -252,7 +262,11 @@ export function EmployeesPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ ...EMPTY, salary_currency_id: currencies[0]?.id ?? '' });
+    setForm({
+      ...EMPTY,
+      salary_currency_id: currencies[0]?.id ?? '',
+      role: setupMode ? 'admin' : EMPTY.role,
+    });
     setErrors({});
     resetPhoto();
     setModalOpen(true);
@@ -272,9 +286,9 @@ export function EmployeesPage() {
       iqama_expiry: e.iqama_expiry ?? '',
       nationality: e.nationality ?? '',
       date_of_birth: e.date_of_birth ?? '',
-      mobile: e.mobile,
+      mobile: toLocalMobile(e.mobile),
       emergency_contact_name: e.emergency_contact_name ?? '',
-      emergency_contact_phone: e.emergency_contact_phone ?? '',
+      emergency_contact_phone: toLocalMobile(e.emergency_contact_phone),
       address_line1: e.address_line1,
       address_city: e.address_city,
       address_postal_code: e.address_postal_code ?? '',
@@ -318,9 +332,9 @@ export function EmployeesPage() {
     req('first_name');
     req('last_name');
     if (!KSA.NATIONAL_ID.test(form.iqama_number)) e.iqama_number = HELP.NATIONAL_ID;
-    if (!KSA.PHONE.test(form.mobile)) e.mobile = HELP.PHONE;
-    if (form.emergency_contact_phone && !KSA.PHONE.test(form.emergency_contact_phone))
-      e.emergency_contact_phone = HELP.PHONE;
+    if (!isKsaMobileLocal(form.mobile)) e.mobile = MOBILE_HELP;
+    if (form.emergency_contact_phone && !isKsaMobileLocal(form.emergency_contact_phone))
+      e.emergency_contact_phone = MOBILE_HELP;
     req('address_line1');
     req('address_city');
     if (form.address_postal_code && !KSA.POSTAL.test(form.address_postal_code))
@@ -402,6 +416,12 @@ export function EmployeesPage() {
         });
         savedId = created.id;
         toast('success', 'Employee created');
+        if (setupMode) {
+          toast('success', 'Admin created. Sign in with the new admin account.');
+          setModalOpen(false);
+          logout();
+          return;
+        }
       }
 
       if (photoFile) {
@@ -460,6 +480,23 @@ export function EmployeesPage() {
 
   return (
     <div className="space-y-6">
+      {setupMode ? (
+        <div
+          role="note"
+          className="card border border-gold-400/40 bg-paper-warm p-6 text-sm text-ink-muted"
+        >
+          <h1 className="font-serif text-2xl text-ink">Set up your administrator</h1>
+          <p className="mt-2">
+            You are signed in with the temporary account. Create the real administrator employee to
+            finish setup — the rest of the application stays locked until then. The temporary
+            account is deleted automatically once the admin exists.
+          </p>
+          <button className="btn-primary mt-4" onClick={openCreate}>
+            Create administrator
+          </button>
+        </div>
+      ) : (
+      <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-serif text-2xl text-ink">Employees</h1>
@@ -534,7 +571,7 @@ export function EmployeesPage() {
                     <td className="px-4 py-3 text-ink-muted">{e.job_title}</td>
                     <td className="px-4 py-3 text-ink-muted">{e.department_name ?? '—'}</td>
                     <td className="px-4 py-3 text-ink-muted">{e.role?.name ?? '—'}</td>
-                    <td className="px-4 py-3 text-ink-muted whitespace-nowrap">{e.mobile}</td>
+                    <td className="px-4 py-3 text-ink-muted whitespace-nowrap">{toLocalMobile(e.mobile)}</td>
                     <td className="px-4 py-3 text-ink whitespace-nowrap">
                       {e.salary_currency_code ?? ''} {e.gross_salary}
                     </td>
@@ -567,6 +604,9 @@ export function EmployeesPage() {
             </table>
           </div>
         </div>
+      )}
+
+      </>
       )}
 
       {modalOpen && (
@@ -672,10 +712,16 @@ export function EmployeesPage() {
                     onChange={(e) => set('password', e.target.value)}
                   />
                 </Field>
-                <Field label="Role" required error={errors.role}>
+                <Field
+                  label="Role"
+                  required
+                  error={errors.role}
+                  help={setupMode ? 'The first account must be an administrator.' : undefined}
+                >
                   <select
                     className="input"
                     value={form.role}
+                    disabled={setupMode}
                     onChange={(e) => set('role', e.target.value)}
                   >
                     {roles.map((r) => (
@@ -742,11 +788,14 @@ export function EmployeesPage() {
                     onChange={(e) => set('date_of_birth', e.target.value)}
                   />
                 </Field>
-                <Field label="Mobile" required error={errors.mobile} help={HELP.PHONE}>
+                <Field label="Mobile" required error={errors.mobile} help={MOBILE_HELP}>
                   <input
                     className="input"
                     value={form.mobile}
-                    onChange={(e) => set('mobile', e.target.value)}
+                    inputMode="numeric"
+                    maxLength={10}
+                    placeholder="0501234567"
+                    onChange={(e) => set('mobile', e.target.value.replace(/\D/g, '').slice(0, 10))}
                   />
                 </Field>
                 <Field label="Emergency contact" error={errors.emergency_contact_name}>
@@ -759,12 +808,17 @@ export function EmployeesPage() {
                 <Field
                   label="Emergency phone"
                   error={errors.emergency_contact_phone}
-                  help={HELP.PHONE}
+                  help={MOBILE_HELP}
                 >
                   <input
                     className="input"
                     value={form.emergency_contact_phone}
-                    onChange={(e) => set('emergency_contact_phone', e.target.value)}
+                    inputMode="numeric"
+                    maxLength={10}
+                    placeholder="0501234567"
+                    onChange={(e) =>
+                      set('emergency_contact_phone', e.target.value.replace(/\D/g, '').slice(0, 10))
+                    }
                   />
                 </Field>
                 <Field label="Address" required error={errors.address_line1}>

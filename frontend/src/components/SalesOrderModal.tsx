@@ -156,7 +156,12 @@ export function SalesOrderModal({
                   type="date"
                   className="input"
                   value={orderDate}
-                  onChange={(e) => setOrderDate(e.target.value)}
+                  max={deliveryDate || undefined}
+                  onChange={(e) => {
+                    setOrderDate(e.target.value);
+                    if (deliveryDate && e.target.value && deliveryDate < e.target.value)
+                      setDeliveryDate(e.target.value);
+                  }}
                 />
               </div>
               <div>
@@ -165,6 +170,7 @@ export function SalesOrderModal({
                   type="date"
                   className="input"
                   value={deliveryDate}
+                  min={orderDate || undefined}
                   onChange={(e) => setDeliveryDate(e.target.value)}
                 />
               </div>

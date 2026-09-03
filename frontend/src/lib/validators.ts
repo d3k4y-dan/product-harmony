@@ -27,3 +27,28 @@ export const HELP = {
 };
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/* -------------------------------------------------------------- KSA mobile */
+
+/** Local display/entry format: 10 digits starting with 05. */
+export const KSA_MOBILE_LOCAL = /^05\d{8}$/;
+
+/** Accepts 05XXXXXXXX or 5XXXXXXXX (leading zero optional). */
+export function isKsaMobileLocal(value: string) {
+  const v = (value ?? '').replace(/\D/g, '');
+  return /^0?5\d{8}$/.test(v);
+}
+
+/** Anything the user may type (or the API may return) -> 05XXXXXXXX. */
+export function toLocalMobile(value?: string | null) {
+  if (!value) return '';
+  let v = value.replace(/[\s\-()]/g, '');
+  if (v.startsWith('+966')) v = v.slice(4);
+  else if (v.startsWith('00966')) v = v.slice(5);
+  else if (v.startsWith('966')) v = v.slice(3);
+  v = v.replace(/\D/g, '');
+  if (/^0?5\d{8}$/.test(v)) return v.startsWith('0') ? v : `0${v}`;
+  return v;
+}
+
+export const MOBILE_HELP = '10 digits starting with 05 (e.g. 0501234567)';

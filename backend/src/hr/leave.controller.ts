@@ -58,6 +58,13 @@ export class LeaveController {
     return this.service.balances(id);
   }
 
+  /** Everyone on approved leave for a given day (defaults to today). */
+  @Get('on-leave')
+  @Roles('admin', 'manager', 'supervisor')
+  onLeave(@Query('date') date?: string) {
+    return this.service.onLeave(date || undefined);
+  }
+
   @Get('policies')
   @Roles(...ALL_ROLES)
   policies() {
@@ -74,7 +81,7 @@ export class LeaveController {
   @Patch('policies')
   @Roles('admin', 'manager', 'supervisor')
   updatePolicy(@Body() dto: UpdateLeavePolicyDto, @Req() req: AuthedRequest) {
-    return this.service.updatePolicy(dto, req.user.name);
+    return this.service.updatePolicy(dto, req.user.id);
   }
 
   @Post()

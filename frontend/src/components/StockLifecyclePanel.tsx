@@ -1,4 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useConfirm } from './Dialog';
 import type {
   Stock,
   StockAttachment,
@@ -341,6 +342,7 @@ function StageAttachments({
   onAdded: (a: StockAttachment) => void;
   onRemoved: (id: string) => void;
 }) {
+  const { confirm, dialog } = useConfirm();
   const [stage, setStage] = useState<StockAttachmentStage>(defaultStage);
   const [referenceNo, setReferenceNo] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -445,7 +447,13 @@ function StageAttachments({
                 <button
                   className="btn-danger !py-1 !px-2 text-xs"
                   onClick={async () => {
-                    if (!window.confirm(`Delete "${a.file_name}"?`)) return;
+                    const ok = await confirm({
+                      title: 'Delete attachment',
+                      message: `Delete "${a.file_name}"?`,
+                      confirmLabel: 'Delete',
+                      tone: 'danger',
+                    });
+                    if (!ok) return;
                     await stockAttachmentsService.remove(a.stock_id, a.id);
                     onRemoved(a.id);
                   }}
@@ -457,6 +465,7 @@ function StageAttachments({
           </div>
         ))}
       </div>
+      {dialog}
     </div>
   );
 }

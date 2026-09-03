@@ -1,8 +1,22 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useConfirm } from '../components/Dialog';
 import { payrollSettingsService } from '../services/leave.service';
 import { toast } from '../lib/toast';
 import { notifyApiError, type ApiError } from '../services/api';
-import type { PayrollSettings, WorkCalendar } from '../types/leave';
+import type {
+  CalendarSource,
+  PayrollRunLog,
+  PayrollSettings,
+  PayrollTestRun,
+  WorkCalendar,
+} from '../types/leave';
+
+/** Plain-language explanation of where the working days came from. */
+const SOURCE_LABEL: Record<CalendarSource, string> = {
+  calendar: 'Calendar entered for this month',
+  'previous-calendar': 'Last entered calendar data',
+  default: 'Default working days from the schedule',
+};
 
 const thisPeriod = () => new Date().toISOString().slice(0, 7);
 const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -23,6 +37,7 @@ const MONTHS = [
 ];
 
 export function PayrollSettingsPage() {
+  const { confirm, dialog } = useConfirm();
   const [settings, setSettings] = useState<PayrollSettings | null>(null);
   const [calendars, setCalendars] = useState<WorkCalendar[]>([]);
   const [loading, setLoading] = useState(true);
@@ -30,6 +45,9 @@ export function PayrollSettingsPage() {
   const [savingSettings, setSavingSettings] = useState(false);
   const [savingCalendar, setSavingCalendar] = useState(false);
   const [running, setRunning] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<PayrollTestRun | null>(null);
+  const [logs, setLogs] = useState<PayrollRunLog[]>([]);
 
   const [year, setYear] = useState(thisPeriod().slice(0, 4));
   const [month, setMonth] = useState(thisPeriod().slice(5, 7));
@@ -41,12 +59,14 @@ export function PayrollSettingsPage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [s, c] = await Promise.all([
+      const [s, c, l] = await Promise.all([
         payrollSettingsService.get(),
         payrollSettingsService.calendars(),
+        payrollSettingsService.logs().catch(() => [] as PayrollRunLog[]),
       ]);
       setSettings(s);
       setCalendars(c);
+      setLogs(l);
       setWorkingDays(String(s.default_working_days));
     } catch (e) {
       setLoadError((e as ApiError).userMessage ?? 'Could not load payroll settings');
@@ -121,7 +141,13 @@ export function PayrollSettingsPage() {
   };
 
   const removeCalendar = async (row: WorkCalendar) => {
-    if (!window.confirm(`Remove the calendar for ${row.period}?`)) return;
+    const ok = await confirm({
+      title: 'Remove calendar',
+      message: `Remove the calendar for ${row.period}?`,
+      confirmLabel: 'Remove',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await payrollSettingsService.removeCalendar(row.id);
       setCalendars(await payrollSettingsService.calendars());
@@ -131,7 +157,12 @@ export function PayrollSettingsPage() {
   };
 
   const runNow = async () => {
-    if (!window.confirm('Generate draft payslips for the scheduled period now?')) return;
+    const ok = await confirm({
+      title: 'Run payroll',
+      message: 'Generate draft payslips for the scheduled period now?',
+      confirmLabel: 'Run now',
+    });
+    if (!ok) return;
     setRunning(true);
     try {
       await payrollSettingsService.run();
@@ -141,6 +172,26 @@ export function PayrollSettingsPage() {
       notifyApiError(e, 'The payroll run failed');
     } finally {
       setRunning(false);
+    }
+  };
+
+  /** Dry run for the month selected in the calendar form. */
+  const testRun = async () => {
+    const period = `${year}-${month}`;
+    if (!PERIOD_RE.test(period)) {
+      toast('error', 'Pick a valid month and year');
+      return;
+    }
+    setTesting(true);
+    try {
+      const res = await payrollSettingsService.testRun(period);
+      setTestResult(res);
+      toast('success', `Test generation for ${res.period} — ${res.summary}`);
+      setLogs(await payrollSettingsService.logs());
+    } catch (e) {
+      notifyApiError(e, 'The test generation failed');
+    } finally {
+      setTesting(false);
     }
   };
 
@@ -357,6 +408,98 @@ export function PayrollSettingsPage() {
           </div>
         </form>
       </div>
+
+      <div className="card space-y-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-lg text-ink">Test generation</h2>
+            <p className="text-sm text-brown-500">
+              Checks {year}-{month} without creating payslips, and shows whether the amounts would
+              use that month's calendar, the last entered calendar data, or the default.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={testing}
+            onClick={() => void testRun()}
+          >
+            {testing ? 'Testing…' : `Test ${year}-${month}`}
+          </button>
+        </div>
+
+        {testResult && (
+          <div className="rounded-lg border border-brown-100 bg-paper-warm p-3 text-sm">
+            <div className="font-medium text-ink">
+              {testResult.period} · {testResult.calendar.working_days} working days ·{' '}
+              {SOURCE_LABEL[testResult.calendar.source]}
+              {testResult.calendar.source_period ? ` (${testResult.calendar.source_period})` : ''}
+            </div>
+            <div className="text-brown-500">
+              {testResult.summary} · request {testResult.request_id}
+            </div>
+            {testResult.would_skip.length > 0 && (
+              <ul className="mt-2 space-y-1 text-xs text-brown-600">
+                {testResult.would_skip.map((sk) => (
+                  <li key={sk.employee_code}>
+                    <strong>{sk.employee_code}</strong> — {sk.reason}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-brown-500">
+          Generation audit log
+        </h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-brown-100 text-left text-xs uppercase tracking-wide text-brown-500">
+                {['When', 'Period', 'Trigger', 'Calendar source', 'Days', 'Result', 'Request id'].map(
+                  (h) => (
+                    <th key={h} className="whitespace-nowrap px-2 py-2 font-medium">
+                      {h}
+                    </th>
+                  ),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {!logs.length && (
+                <tr>
+                  <td colSpan={7} className="px-2 py-6 text-center text-brown-500">
+                    No payroll has been generated yet
+                  </td>
+                </tr>
+              )}
+              {logs.map((l) => (
+                <tr key={l.id} className="border-b border-brown-50">
+                  <td className="whitespace-nowrap px-2 py-2 text-ink-muted">
+                    {new Date(l.created_at).toLocaleString()}
+                  </td>
+                  <td className="px-2 py-2 font-medium text-ink">{l.period}</td>
+                  <td className="px-2 py-2 text-ink-muted">
+                    {l.trigger_type}
+                    {l.dry_run ? ' (test)' : ''}
+                  </td>
+                  <td className="px-2 py-2 text-brown-500">
+                    {SOURCE_LABEL[l.calendar_source]}
+                    {l.source_period ? ` · ${l.source_period}` : ''}
+                  </td>
+                  <td className="px-2 py-2 text-ink-muted">{l.working_days}</td>
+                  <td className="px-2 py-2 text-ink-muted">
+                    {l.created_count} created · {l.skipped_count} skipped
+                  </td>
+                  <td className="px-2 py-2 font-mono text-xs text-brown-500">{l.request_id}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {dialog}
     </div>
   );
 }

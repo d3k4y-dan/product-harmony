@@ -183,3 +183,41 @@ export function PromptDialog({
     </Modal>
   );
 }
+
+type ConfirmOptions = {
+  title: string;
+  message: ReactNode;
+  confirmLabel?: string;
+  tone?: 'gold' | 'danger';
+};
+
+/**
+ * Promise-based replacement for window.confirm. Render `dialog` inside the
+ * component and `await confirm({...})` wherever a browser popup used to be.
+ */
+export function useConfirm() {
+  const [state, setState] = useState<
+    (ConfirmOptions & { resolve: (ok: boolean) => void }) | null
+  >(null);
+
+  const confirm = (options: ConfirmOptions) =>
+    new Promise<boolean>((resolve) => setState({ ...options, resolve }));
+
+  const settle = (ok: boolean) => {
+    state?.resolve(ok);
+    setState(null);
+  };
+
+  const dialog = state ? (
+    <ConfirmDialog
+      title={state.title}
+      message={state.message}
+      confirmLabel={state.confirmLabel}
+      tone={state.tone}
+      onCancel={() => settle(false)}
+      onConfirm={() => settle(true)}
+    />
+  ) : null;
+
+  return { confirm, dialog };
+}

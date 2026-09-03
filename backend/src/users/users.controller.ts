@@ -18,6 +18,13 @@ import { UsersService } from './users.service';
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 
+  /** Minimal id -> name map so audit fields (stored as user ids) can be shown. */
+  @Get('directory')
+  async directory() {
+    const rows = await this.users.list();
+    return rows.map((u) => ({ id: u.id, name: u.name, email: u.email }));
+  }
+
   @Get()
   @Roles('admin', 'manager')
   async list() {

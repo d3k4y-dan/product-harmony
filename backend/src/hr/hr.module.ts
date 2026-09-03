@@ -3,10 +3,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { EmployeeProfile } from './employee-profile.entity';
 import { EmployeeDocument } from './employee-document.entity';
 import { Attendance } from './attendance.entity';
+import { AttendanceRequest } from './attendance-request.entity';
 import { Payslip } from './payslip.entity';
 import { LeaveRequest } from './leave.entity';
 import { RoleLeavePolicy } from './leave-policy.entity';
-import { PayrollSettings, WorkCalendar } from './payroll-settings.entity';
+import { PayrollRunLog, PayrollSettings, WorkCalendar } from './payroll-settings.entity';
 import { User } from '../users/user.entity';
 import { Role } from '../master-data/role.entity';
 import { Department } from '../master-data/department.entity';
@@ -21,6 +22,10 @@ import { LeaveService } from './leave.service';
 import { LeaveController } from './leave.controller';
 import { PayrollSettingsService } from './payroll-settings.service';
 import { PayrollSettingsController } from './payroll-settings.controller';
+import { Resignation } from './resignation.entity';
+import { ResignationService } from './resignation.service';
+import { ResignationController } from './resignation.controller';
+
 
 @Module({
   imports: [
@@ -28,11 +33,15 @@ import { PayrollSettingsController } from './payroll-settings.controller';
       EmployeeProfile,
       EmployeeDocument,
       Attendance,
+      AttendanceRequest,
       Payslip,
       LeaveRequest,
+      Resignation,
+
       RoleLeavePolicy,
       PayrollSettings,
       WorkCalendar,
+      PayrollRunLog,
       User,
       Role,
       Department,
@@ -45,6 +54,7 @@ import { PayrollSettingsController } from './payroll-settings.controller';
     PayrollService,
     LeaveService,
     PayrollSettingsService,
+    ResignationService,
   ],
   controllers: [
     EmployeesController,
@@ -54,7 +64,9 @@ import { PayrollSettingsController } from './payroll-settings.controller';
     PayrollSettingsController,
     PayrollController,
     LeaveController,
+    ResignationController,
   ],
+
   exports: [EmployeesService, AttendanceService, PayrollService, LeaveService],
 })
 export class HrModule {}

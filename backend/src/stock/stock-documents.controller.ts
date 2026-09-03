@@ -62,7 +62,7 @@ export class StockDocumentsController {
         result: 'denied',
         reason: message,
         payload: dto.payload ?? null,
-        actor_email: req.user.email,
+        actor_email: req.user.id,
         actor_role: req.user.role,
       });
       throw new ForbiddenException(message);
@@ -78,16 +78,16 @@ export class StockDocumentsController {
         result: 'denied',
         reason: message,
         payload: dto.payload ?? null,
-        actor_email: req.user.email,
+        actor_email: req.user.id,
         actor_role: req.user.role,
       });
       throw new ForbiddenException(message);
     }
     const payload = skipReason
-      ? { ...(dto.payload ?? {}), skip_reason: skipReason, skipped_by: req.user.email }
+      ? { ...(dto.payload ?? {}), skip_reason: skipReason, skipped_by: req.user.id }
       : dto.payload;
     try {
-      return await this.service.createForStock(id, dto.doc_type, payload, req.user.email, {
+      return await this.service.createForStock(id, dto.doc_type, payload, req.user.id, {
         total_amount: dto.total_amount,
         currency_code: dto.currency_code,
         actor_role: req.user.role,
@@ -102,7 +102,7 @@ export class StockDocumentsController {
         payload: dto.payload ?? null,
         total_amount: dto.total_amount !== undefined ? dto.total_amount.toFixed(2) : null,
         currency_code: dto.currency_code ?? null,
-        actor_email: req.user.email,
+        actor_email: req.user.id,
         actor_role: req.user.role,
       });
       throw err;

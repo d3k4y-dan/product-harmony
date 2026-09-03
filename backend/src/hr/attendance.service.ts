@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
 import { Attendance } from './attendance.entity';
+import { AttendanceRequest } from './attendance-request.entity';
 import { EmployeeProfile } from './employee-profile.entity';
 import { UpsertAttendanceDto } from './dto/upsert-attendance.dto';
 import { PunchAttendanceDto } from './dto/punch-attendance.dto';
@@ -13,6 +14,8 @@ export class AttendanceService {
   constructor(
     @InjectRepository(Attendance) private readonly repo: Repository<Attendance>,
     @InjectRepository(EmployeeProfile) private readonly empRepo: Repository<EmployeeProfile>,
+    @InjectRepository(AttendanceRequest)
+    private readonly reqRepo: Repository<AttendanceRequest>,
   ) {}
 
   private enrich(a: Attendance) {
@@ -151,6 +154,43 @@ export class AttendanceService {
         created_by: actor,
       });
 
+    // Re-entry: the punch already holds a value for that day, so the change
+    // is parked as a request instead of overwriting the stored record.
+    const overwrites =
+      existing && (dto.kind === 'in' ? !!existing.check_in : !!existing.check_out);
+    if (overwrites) {
+      const pending = await this.reqRepo.findOne({
+        where: {
+          employee_id: dto.employee_id,
+          work_date: workDate,
+          kind: dto.kind,
+          status: 'pending',
+        },
+      });
+      const req = pending ?? this.reqRepo.create({
+        employee_id: dto.employee_id,
+        work_date: workDate,
+        kind: dto.kind,
+        status: 'pending',
+      });
+      req.requested_time = dto.time;
+      req.current_time_value = dto.kind === 'in' ? existing!.check_in : existing!.check_out;
+      req.requested_by = actor;
+      await this.reqRepo.save(req);
+      return {
+        id: existing!.id,
+        employee_id: existing!.employee_id,
+        work_date: existing!.work_date,
+        status: existing!.status,
+        check_in: existing!.check_in,
+        check_out: existing!.check_out,
+        worked_hours: existing!.worked_hours,
+        pending_approval: true,
+        pending_kind: dto.kind,
+        pending_time: dto.time,
+      };
+    }
+
     if (dto.kind === 'in') {
       entity.status = NON_WORKING.includes(entity.status) ? 'present' : entity.status;
       entity.check_in = dto.time;
@@ -176,6 +216,7 @@ export class AttendanceService {
       check_in: saved.check_in,
       check_out: saved.check_out,
       worked_hours: saved.worked_hours,
+      pending_approval: false,
     };
   }
 
@@ -185,7 +226,12 @@ export class AttendanceService {
       where: { employee_id: employeeId, work_date: workDate.slice(0, 10) },
     });
     if (!row) return null;
+    const pending = await this.reqRepo.find({
+      where: { employee_id: employeeId, work_date: workDate.slice(0, 10), status: 'pending' },
+    });
     return {
+      pending_approval: pending.length > 0,
+      pending_requests: pending.map((p) => ({ kind: p.kind, time: p.requested_time })),
       id: row.id,
       employee_id: row.employee_id,
       work_date: row.work_date,
@@ -201,6 +247,77 @@ export class AttendanceService {
     if (!row) throw new NotFoundException('Attendance record not found');
     await this.repo.remove(row);
     return { id, deleted: true };
+  }
+
+  /** Re-entry requests awaiting (or already given) a manager decision. */
+  async listRequests(status = 'pending') {
+    const rows = await this.reqRepo.find({
+      where: status === 'all' ? {} : { status: status as 'pending' },
+      order: { created_at: 'DESC' },
+      take: 200,
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      employee_id: r.employee_id,
+      employee_code: r.employee?.employee_code ?? null,
+      employee_name: r.employee
+        ? `${r.employee.first_name} ${r.employee.last_name}`.trim()
+        : null,
+      work_date: r.work_date,
+      kind: r.kind,
+      requested_time: r.requested_time,
+      current_time_value: r.current_time_value,
+      status: r.status,
+      requested_by: r.requested_by,
+      decided_by: r.decided_by,
+      decided_role: r.decided_role,
+      decided_at: r.decided_at,
+      decision_note: r.decision_note,
+      created_at: r.created_at,
+    }));
+  }
+
+  /** Approving writes the re-entered time into the main attendance table. */
+  async decideRequest(
+    id: string,
+    action: 'approve' | 'reject',
+    actor: string,
+    role: string | null,
+    note?: string,
+  ) {
+    const req = await this.reqRepo.findOne({ where: { id } });
+    if (!req) throw new NotFoundException('Attendance request not found');
+    if (req.status !== 'pending')
+      throw new BadRequestException(`This request was already ${req.status}`);
+
+    if (action === 'approve') {
+      const row = await this.repo.findOne({
+        where: { employee_id: req.employee_id, work_date: req.work_date },
+      });
+      if (!row) throw new BadRequestException('The attendance record no longer exists');
+      if (req.kind === 'in') {
+        if (row.check_out && this.hoursBetween(req.requested_time, row.check_out) <= 0)
+          throw new BadRequestException('That check-in is not earlier than the recorded check-out');
+        row.check_in = req.requested_time;
+      } else {
+        if (!row.check_in)
+          throw new BadRequestException('There is no check-in recorded for that day');
+        if (this.hoursBetween(row.check_in, req.requested_time) <= 0)
+          throw new BadRequestException('That check-out is not later than the check-in');
+        row.check_out = req.requested_time;
+      }
+      row.worked_hours = this.hoursBetween(row.check_in, row.check_out).toFixed(2);
+      row.updated_by = actor;
+      await this.repo.save(row);
+    }
+
+    req.status = action === 'approve' ? 'approved' : 'rejected';
+    req.decided_by = actor;
+    req.decided_role = role;
+    req.decided_at = new Date();
+    req.decision_note = note?.trim() || null;
+    await this.reqRepo.save(req);
+    return { id: req.id, status: req.status };
   }
 
   /** Aggregated attendance for one employee within a payroll period (YYYY-MM). */

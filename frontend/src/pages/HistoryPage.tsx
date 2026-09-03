@@ -10,6 +10,7 @@ import type { Product } from '../types/product';
 import type { Stock } from '../types/stock';
 import type { SalesOrder } from '../types/sales';
 import type { ProductHistoryEntry } from '../types/stock';
+import { UserName } from '../components/UserName';
 
 type TabKey = 'product' | 'stock' | 'sales';
 
@@ -258,7 +259,7 @@ function HistoryBody({
                     <td className="px-4 py-3">
                       <ActionBadge action={e.action} />
                     </td>
-                    <td className="px-4 py-3 text-brown-500">{e.changed_by ?? '—'}</td>
+                    <td className="px-4 py-3 text-brown-500"><UserName value={e.changed_by} /></td>
                     <td className="px-4 py-3">
                       {changes && Object.keys(changes).length > 0 ? (
                         <ul className="space-y-1">

@@ -12,11 +12,11 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { IsKsaMobile } from '../../common/phone';
 import { PAYMENT_TERMS, type CustomerType, type PaymentTerm } from '../customer.entity';
 
 const CR_RE = /^\d{10}$/;
 const VAT_RE = /^3\d{13}3$/;
-const PHONE_RE = /^\+9665\d{8}$/;
 const NATID_RE = /^[12]\d{9}$/;
 const NAT_ADDR_RE = /^[A-Z]{4}\d{4}$/;
 
@@ -56,8 +56,8 @@ export class CreateCustomerDto {
   @Matches(NAT_ADDR_RE, { message: 'national_address_code must be 4 letters + 4 digits' })
   national_address_code?: string;
 
-  @ApiProperty({ example: '+966501234567' })
-  @Matches(PHONE_RE, { message: 'phone must be in the form +9665XXXXXXXX' })
+  @ApiProperty({ example: '0501234567' })
+  @IsKsaMobile('Phone must be 10 digits starting with 05 (e.g. 0501234567)')
   phone!: string;
 
   @ApiPropertyOptional()

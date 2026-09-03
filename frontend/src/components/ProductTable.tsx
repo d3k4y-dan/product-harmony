@@ -51,14 +51,14 @@ export function ProductTable({
           <tbody className="divide-y divide-brown-50">
             {loading && (
               <tr>
-                <td colSpan={9} className="py-8 text-center text-brown-500">
+                <td colSpan={9} className="py-8 text-center text-brown-500 whitespace-nowrap">
                   Loading…
                 </td>
               </tr>
             )}
             {!loading && products.length === 0 && (
               <tr>
-                <td colSpan={9} className="py-12 text-center text-brown-500">
+                <td colSpan={9} className="py-12 text-center text-brown-500 whitespace-nowrap">
                   No products yet.
                 </td>
               </tr>
@@ -80,43 +80,43 @@ export function ProductTable({
                 return (
                   <tr key={p.id} className="hover:bg-paper-soft">
                     <Td>
-                      <span className="font-mono text-ink font-medium">{p.productCode}</span>
+                      <span className="font-mono text-ink whitespace-nowrap font-medium">{p.productCode}</span>
                     </Td>
                     <Td>
                       {p.product_barcode ? (
                         <div className="group relative inline-block">
-                          <span className="font-mono text-brown-500 cursor-help border-b border-dotted border-brown-300">
+                          <span className="font-mono text-brown-500 whitespace-nowrap cursor-help border-b border-dotted border-brown-300">
                             {p.product_barcode}
                           </span>
-                          <div className="pointer-events-none absolute left-0 top-full z-20 mt-2 hidden group-hover:block rounded-lg border border-brown-100 bg-white p-2 shadow-lg">
+                          <div className="pointer-events-none absolute whitespace-nowrap left-0 top-full z-20 mt-2 hidden group-hover:block rounded-lg border border-brown-100 bg-white p-2 shadow-lg">
                             <ProductBarcode value={p.product_barcode} height={50} width={1.5} fontSize={12} />
                           </div>
                         </div>
                       ) : (
-                        <span className="font-mono text-brown-500">—</span>
+                        <span className="font-mono text-brown-500 whitespace-nowrap">—</span>
                       )}
                     </Td>
-                    <Td className="max-w-xs truncate" title={p.description}>
+                    <Td className="max-w-xs truncate whitespace-nowrap" title={p.description}>
                       {p.description}
                     </Td>
                     <Td>
-                      <span className="text-brown-600">{deptLabel}</span>
+                      <span className="text-brown-600 whitespace-nowrap">{deptLabel}</span>
                     </Td>
                     <Td align="right">
                       {Number(p.baseQty).toFixed(3)}
-                      {baseUom && <span className="text-brown-500 ml-1">{baseUom}</span>}
+                      {baseUom && <span className="text-brown-500 ml-1 whitespace-nowrap">{baseUom}</span>}
                     </Td>
                     <Td align="right">
                       {Number(p.weight).toFixed(3)}
-                      {weightUom && <span className="text-brown-500 ml-1">{weightUom}</span>}
+                      {weightUom && <span className="text-brown-500 ml-1 whitespace-nowrap">{weightUom}</span>}
                     </Td>
                     <Td align="right" className="text-brown-500">
                       {Number(p.buyingPrice).toFixed(2)}
-                      {buyCur && <span className="ml-1">{buyCur}</span>}
+                      {buyCur && <span className="ml-1 whitespace-nowrap">{buyCur}</span>}
                     </Td>
                     <Td align="right" className="text-forest-500 font-medium">
                       {Number(p.sellingPrice).toFixed(2)}
-                      {sellCur && <span className="ml-1">{sellCur}</span>}
+                      {sellCur && <span className="ml-1 whitespace-nowrap">{sellCur}</span>}
                     </Td>
                     <Td align="right">
                       <div className="inline-flex gap-2">
@@ -160,7 +160,7 @@ function Th({
 }) {
   return (
     <th
-      className={`px-4 py-3 text-xs font-semibold uppercase tracking-wider ${
+      className={`px-4 py-3 text-xs whitespace-nowrap font-semibold uppercase tracking-wider ${
         align === 'right' ? 'text-right' : ''
       }`}
     >

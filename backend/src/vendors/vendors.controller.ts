@@ -74,7 +74,7 @@ export class VendorsController {
   @Post()
   @Roles('admin', 'manager')
   create(@Body() dto: CreateVendorDto, @Req() req: AuthedRequest) {
-    return this.service.create(dto, req.user.email);
+    return this.service.create(dto, req.user.id);
   }
 
   @Patch(':id')
@@ -84,7 +84,7 @@ export class VendorsController {
     @Body() dto: UpdateVendorDto,
     @Req() req: AuthedRequest,
   ) {
-    return this.service.update(id, dto, req.user.email);
+    return this.service.update(id, dto, req.user.id);
   }
 
   @Delete(':id')
@@ -143,7 +143,7 @@ export class VendorsController {
       id,
       file,
       { doc_type, reference_no, issue_date, expiry_date },
-      req.user.email,
+      req.user.id,
     );
   }
 

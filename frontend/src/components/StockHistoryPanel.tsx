@@ -4,6 +4,7 @@ import { STOCK_ATTACHMENT_STAGE_LABEL, formatMoney } from '../types/stock';
 import { stockHistoryService, type StockHistoryEntry } from '../services/stockHistory.service';
 import { stockAttachmentsService } from '../services/stockAttachments.service';
 import { Combobox } from './Combobox';
+import { UserName } from './UserName';
 
 interface Props {
   stock: Stock;
@@ -154,7 +155,7 @@ export function StockHistoryPanel({ stock, onClose }: Props) {
                 <span className="text-xs text-brown-500">
                   {new Date(e.changed_at).toLocaleString()}
                 </span>
-                <span className="text-xs text-brown-500">· {e.changed_by ?? '—'}</span>
+                <span className="text-xs text-brown-500">· <UserName value={e.changed_by} /></span>
               </div>
               {e.changes && (
                 <ChangeDetails action={e.action} changes={e.changes} />

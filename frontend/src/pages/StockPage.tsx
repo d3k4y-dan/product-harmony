@@ -1,26 +1,26 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { stockService } from '../services/stock.service';
-import { documentPrintUrl } from '../services/stockDocuments.service';
-import { DocumentPreviewModal } from '../components/DocumentPreviewModal';
-import { productsService } from '../services/products.service';
-import { vendorsService } from '../services/vendors.service';
-import { useMasterData } from '../hooks/useMasterData';
-import { useAuth } from '../hooks/useAuth';
-import type { Stock, StockCurrencyTotal, StockInput, StockStatus } from '../types/stock';
-import { STOCK_STATUSES, STOCK_STATUS_LABEL, formatMoney } from '../types/stock';
-import type { Product } from '../types/product';
-import type { Vendor } from '../types/vendor';
-import { StockLifecyclePanel, StatusBadge } from '../components/StockLifecyclePanel';
-import { StockHistoryPanel } from '../components/StockHistoryPanel';
-import { Combobox, type ComboOption } from '../components/Combobox';
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { stockService } from "../services/stock.service";
+import { documentPrintUrl } from "../services/stockDocuments.service";
+import { DocumentPreviewModal } from "../components/DocumentPreviewModal";
+import { productsService } from "../services/products.service";
+import { vendorsService } from "../services/vendors.service";
+import { useMasterData } from "../hooks/useMasterData";
+import { useAuth } from "../hooks/useAuth";
+import type { Stock, StockCurrencyTotal, StockInput, StockStatus } from "../types/stock";
+import { STOCK_STATUSES, STOCK_STATUS_LABEL, formatMoney } from "../types/stock";
+import type { Product } from "../types/product";
+import type { Vendor } from "../types/vendor";
+import { StockLifecyclePanel, StatusBadge } from "../components/StockLifecyclePanel";
+import { StockHistoryPanel } from "../components/StockHistoryPanel";
+import { Combobox, type ComboOption } from "../components/Combobox";
 
-const CREATE_ROLES = ['admin', 'manager', 'employee'];
-const DELETE_ROLES = ['admin', 'manager'];
+const CREATE_ROLES = ["admin", "manager", "employee"];
+const DELETE_ROLES = ["admin", "manager"];
 
 export function StockPage() {
   const { uoms, currencies } = useMasterData();
   const { user } = useAuth();
-  const roleCode = user?.role?.code ?? '';
+  const roleCode = user?.role?.code ?? "";
   const canCreate = CREATE_ROLES.includes(roleCode);
   const canDelete = DELETE_ROLES.includes(roleCode);
   const [items, setItems] = useState<Stock[]>([]);
@@ -29,22 +29,16 @@ export function StockPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [previewDoc, setPreviewDoc] = useState<{ id: string; label: string } | null>(null);
-  const [statusFilter, setStatusFilter] = useState<'' | StockStatus>('');
-  const [productFilter, setProductFilter] = useState<string>('');
-  const [search, setSearch] = useState('');
-  const [searchInput, setSearchInput] = useState('');
+  const [statusFilter, setStatusFilter] = useState<"" | StockStatus>("");
+  const [productFilter, setProductFilter] = useState<string>("");
+  const [search, setSearch] = useState("");
+  const [searchInput, setSearchInput] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [lifecycleFor, setLifecycleFor] = useState<Stock | null>(null);
   const [historyFor, setHistoryFor] = useState<Stock | null>(null);
 
-  const productMap = useMemo(
-    () => Object.fromEntries(products.map((p) => [p.id, p])),
-    [products],
-  );
-  const uomMap = useMemo(
-    () => Object.fromEntries(uoms.map((u) => [u.id, u.code])),
-    [uoms],
-  );
+  const productMap = useMemo(() => Object.fromEntries(products.map((p) => [p.id, p])), [products]);
+  const uomMap = useMemo(() => Object.fromEntries(uoms.map((u) => [u.id, u.code])), [uoms]);
   const curMap = useMemo(
     () => Object.fromEntries(currencies.map((c) => [c.id, c.code])),
     [currencies],
@@ -56,7 +50,7 @@ export function StockPage() {
         value: p.id,
         label: p.productCode,
         hint: p.description,
-        keywords: p.product_barcode ?? '',
+        keywords: p.product_barcode ?? "",
       })),
     [products],
   );
@@ -90,14 +84,17 @@ export function StockPage() {
       setItems(res.items);
       setSummary(res.summary ?? []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load stock');
+      setError(e instanceof Error ? e.message : "Failed to load stock");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    productsService.list({ limit: 50 }).then((r) => setProducts(r.items)).catch(() => {});
+    productsService
+      .list({ limit: 50 })
+      .then((r) => setProducts(r.items))
+      .catch(() => {});
   }, []);
 
   // Debounce the typed search so each keystroke doesn't hit the API.
@@ -117,7 +114,7 @@ export function StockPage() {
         <div>
           <h1 className="text-3xl text-ink">Stock</h1>
           <p className="text-sm text-brown-500 mt-1">
-            {items.length} stock {items.length === 1 ? 'order' : 'orders'} · status is driven by
+            {items.length} stock {items.length === 1 ? "order" : "orders"} · status is driven by
             document generation
           </p>
         </div>
@@ -161,7 +158,7 @@ export function StockPage() {
           <Combobox
             options={statusOptions}
             value={statusFilter}
-            onChange={(v) => setStatusFilter(v as StockStatus | '')}
+            onChange={(v) => setStatusFilter(v as StockStatus | "")}
             allowClear
             clearLabel="All statuses"
             placeholder="Type a status…"
@@ -177,7 +174,7 @@ export function StockPage() {
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm min-w-[1050px]">
             <thead className="bg-paper-warm text-ink">
               <tr className="text-left">
                 <Th>Product</Th>
@@ -195,112 +192,121 @@ export function StockPage() {
             <tbody className="divide-y divide-brown-50">
               {loading && (
                 <tr>
-                  <td colSpan={10} className="py-8 text-center text-brown-500">Loading…</td>
+                  <td colSpan={10} className="py-8 text-center text-brown-500 whitespace-nowrap">
+                    Loading…
+                  </td>
                 </tr>
               )}
               {!loading && items.length === 0 && (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-brown-500">
+                  <td colSpan={10} className="py-12 text-center text-brown-500 whitespace-nowrap">
                     No stock orders yet.
                   </td>
                 </tr>
               )}
-              {!loading && items.map((s) => {
-                const p = productMap[s.product_id];
-                // Prefer backend-enriched values; fall back to client-side maps.
-                const productCode = s.product_code ?? p?.productCode ?? s.product_id.slice(0, 8);
-                const productDesc = s.product_description ?? p?.description ?? '';
-                const uom =
-                  s.qty_uom_code ?? (s.qty_uom_id ? uomMap[s.qty_uom_id] : '');
-                const buyCur =
-                  s.buying_currency_code ??
-                  (s.buying_currency_id_snapshot
-                    ? curMap[s.buying_currency_id_snapshot]
-                    : '');
-                const sellCur =
-                  s.selling_currency_code ??
-                  (s.selling_currency_id_snapshot
-                    ? curMap[s.selling_currency_id_snapshot]
-                    : '');
-                // Inventory value is always cost-based (qty × buying price).
-                const totalBuying =
-                  s.total_buying_value ??
-                  (Number(s.qty) * Number(s.buying_price_snapshot)).toFixed(2);
-                return (
-                  <tr key={s.id} className="hover:bg-paper-soft">
-                    <Td>
-                      <div className="font-mono text-ink font-medium">
-                        {productCode}
-                      </div>
-                      <div className="text-xs text-brown-500 truncate max-w-[220px]">
-                        {productDesc}
-                      </div>
-                    </Td>
-                    <Td>
-                      <div>{s.vendor_name}</div>
-                    </Td>
-                    <Td className="font-mono text-xs">{s.batch_no ?? '—'}</Td>
-                    <Td align="right">
-                      {Number(s.qty).toFixed(3)}
-                      {uom && <span className="text-brown-500 ml-1">{uom}</span>}
-                    </Td>
-                    <Td align="right" className="text-brown-500">
-                      {formatMoney(s.buying_price_snapshot, buyCur)}
-                    </Td>
-                    <Td align="right" className="text-ink font-semibold">
-                      {formatMoney(totalBuying, buyCur)}
-                    </Td>
-                    <Td align="right" className="text-forest-500 font-medium">
-                      {formatMoney(s.selling_price_snapshot, sellCur)}
-                    </Td>
-                    <Td>{s.expiry_date ?? '—'}</Td>
-                    <Td>
-                      {/* Read-only badge — status advances only via document generation. */}
-                      <StatusBadge value={s.status} />
-                    </Td>
-                    <Td align="right">
-                      <div className="flex justify-end gap-2">
-                        <button
-                          className="btn-ghost !py-1 !px-2 text-xs"
-                          onClick={() => setLifecycleFor(s)}
-                        >
-                          Lifecycle
-                        </button>
-                        <button
-                          className="btn-ghost !py-1 !px-2 text-xs"
-                          onClick={() => setHistoryFor(s)}
-                        >
-                          History
-                        </button>
-                        {canDelete && (
+              {!loading &&
+                items.map((s) => {
+                  const p = productMap[s.product_id];
+                  // Prefer backend-enriched values; fall back to client-side maps.
+                  const productCode = s.product_code ?? p?.productCode ?? s.product_id.slice(0, 8);
+                  const productDesc = s.product_description ?? p?.description ?? "";
+                  const uom = s.qty_uom_code ?? (s.qty_uom_id ? uomMap[s.qty_uom_id] : "");
+                  const buyCur =
+                    s.buying_currency_code ??
+                    (s.buying_currency_id_snapshot ? curMap[s.buying_currency_id_snapshot] : "");
+                  const sellCur =
+                    s.selling_currency_code ??
+                    (s.selling_currency_id_snapshot ? curMap[s.selling_currency_id_snapshot] : "");
+                  // Inventory value is always cost-based (qty × buying price).
+                  const totalBuying =
+                    s.total_buying_value ??
+                    (Number(s.qty) * Number(s.buying_price_snapshot)).toFixed(2);
+                  return (
+                    <tr key={s.id} className="hover:bg-paper-soft">
+                      <Td className="whitespace-nowrap min-w-[200px]">
+                        <div className="font-mono text-ink font-medium">{productCode}</div>
+                        <div className="text-xs text-brown-500 truncate max-w-[220px]">
+                          {productDesc}
+                        </div>
+                      </Td>
+                      <Td className="whitespace-nowrap min-w-[180px]">
+                        <div>{s.vendor_name}</div>
+                      </Td>
+                      <Td className="font-mono text-xs whitespace-nowrap">{s.batch_no ?? "—"}</Td>
+                      <Td align="right" className="whitespace-nowrap font-mono">
+                        {Number(s.qty).toFixed(3)}
+                        {uom && <span className="text-brown-500 ml-1">{uom}</span>}
+                      </Td>
+                      <Td align="right" className="text-brown-500 whitespace-nowrap font-mono">
+                        {formatMoney(s.buying_price_snapshot, buyCur)}
+                      </Td>
+                      <Td
+                        align="right"
+                        className="text-ink font-semibold whitespace-nowrap font-mono"
+                      >
+                        {formatMoney(totalBuying, buyCur)}
+                      </Td>
+                      <Td
+                        align="right"
+                        className="text-forest-500 font-medium whitespace-nowrap font-mono"
+                      >
+                        {formatMoney(s.selling_price_snapshot, sellCur)}
+                      </Td>
+                      <Td className="whitespace-nowrap font-mono text-xs">
+                        {s.expiry_date ?? "—"}
+                      </Td>
+                      <Td className="whitespace-nowrap">
+                        {/* Read-only badge — status advances only via document generation. */}
+                        <StatusBadge value={s.status} />
+                      </Td>
+                      <Td align="right" className="whitespace-nowrap">
+                        <div className="flex justify-end gap-2">
                           <button
-                            className="btn-danger !py-1 !px-2 text-xs"
-                            onClick={async () => {
-                              if (!confirm('Delete this stock order?')) return;
-                              await stockService.remove(s.id);
-                              refresh();
-                            }}
+                            className="btn-ghost !py-1 !px-2 text-xs"
+                            onClick={() => setLifecycleFor(s)}
                           >
-                            Delete
+                            Lifecycle
                           </button>
-                        )}
-                      </div>
-                    </Td>
-                  </tr>
-                );
-              })}
+                          <button
+                            className="btn-ghost !py-1 !px-2 text-xs"
+                            onClick={() => setHistoryFor(s)}
+                          >
+                            History
+                          </button>
+                          {canDelete && (
+                            <button
+                              className="btn-danger !py-1 !px-2 text-xs"
+                              onClick={async () => {
+                                if (!confirm("Delete this stock order?")) return;
+                                await stockService.remove(s.id);
+                                refresh();
+                              }}
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      </Td>
+                    </tr>
+                  );
+                })}
             </tbody>
             {summary.length > 0 && (
               <tfoot className="bg-paper-warm text-ink">
                 {summary.map((t) => (
                   <tr key={t.currency_code} className="border-t border-brown-100">
-                    <td className="px-4 py-3 text-xs uppercase tracking-wider" colSpan={3}>
-                      Total buying value · {t.currency_code} ({t.lines}{' '}
-                      {t.lines === 1 ? 'line' : 'lines'})
+                    <td
+                      className="px-4 py-3 text-xs uppercase tracking-wider whitespace-nowrap"
+                      colSpan={3}
+                    >
+                      Total buying value · {t.currency_code} ({t.lines}{" "}
+                      {t.lines === 1 ? "line" : "lines"})
                     </td>
-                    <td className="px-4 py-3 text-right">{Number(t.total_qty).toFixed(3)}</td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap font-mono">
+                      {Number(t.total_qty).toFixed(3)}
+                    </td>
                     <td className="px-4 py-3" />
-                    <td className="px-4 py-3 text-right font-semibold">
+                    <td className="px-4 py-3 text-right font-semibold whitespace-nowrap font-mono">
                       {formatMoney(t.total_buying_value, t.currency_code)}
                     </td>
                     <td className="px-4 py-3" colSpan={4} />
@@ -348,9 +354,7 @@ export function StockPage() {
         />
       )}
 
-      {historyFor && (
-        <StockHistoryPanel stock={historyFor} onClose={() => setHistoryFor(null)} />
-      )}
+      {historyFor && <StockHistoryPanel stock={historyFor} onClose={() => setHistoryFor(null)} />}
     </div>
   );
 }
@@ -363,17 +367,17 @@ interface ModalProps {
 
 function StockModal({ products, onClose, onSubmit }: ModalProps) {
   const { uoms, currencies } = useMasterData();
-  const [productId, setProductId] = useState('');
-  const [qty, setQty] = useState('1.000');
-  const [qtyUom, setQtyUom] = useState('');
-  const [vendorId, setVendorId] = useState('');
+  const [productId, setProductId] = useState("");
+  const [qty, setQty] = useState("1.000");
+  const [qtyUom, setQtyUom] = useState("");
+  const [vendorId, setVendorId] = useState("");
   const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [vendorQuery, setVendorQuery] = useState('');
+  const [vendorQuery, setVendorQuery] = useState("");
   const [vendorLoading, setVendorLoading] = useState(false);
-  const [batchNo, setBatchNo] = useState('');
-  const [mfg, setMfg] = useState('');
-  const [exp, setExp] = useState('');
-  const [notes, setNotes] = useState('');
+  const [batchNo, setBatchNo] = useState("");
+  const [mfg, setMfg] = useState("");
+  const [exp, setExp] = useState("");
+  const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -389,7 +393,7 @@ function StockModal({ products, onClose, onSubmit }: ModalProps) {
     setVendorLoading(true);
     const t = setTimeout(() => {
       vendorsService
-        .list({ search: vendorQuery || undefined, status: 'active', limit: 50 })
+        .list({ search: vendorQuery || undefined, status: "active", limit: 50 })
         .then((r) => {
           if (!cancelled) setVendors(r.items);
         })
@@ -408,13 +412,13 @@ function StockModal({ products, onClose, onSubmit }: ModalProps) {
     value: p.id,
     label: p.productCode,
     hint: p.description,
-    keywords: p.product_barcode ?? '',
+    keywords: p.product_barcode ?? "",
   }));
 
   const vendorOptions: ComboOption[] = vendors.map((v) => ({
     value: v.id,
     label: v.legal_name,
-    hint: `${v.code}${v.cr_number ? ` · CR ${v.cr_number}` : ''}`,
+    hint: `${v.code}${v.cr_number ? ` · CR ${v.cr_number}` : ""}`,
     keywords: v.code,
   }));
 
@@ -426,26 +430,24 @@ function StockModal({ products, onClose, onSubmit }: ModalProps) {
 
   const buyCurrency = currencies.find((c) => c.id === selectedProduct?.buying_currency_id)?.code;
   const estimatedValue =
-    selectedProduct && qty
-      ? (Number(qty) * Number(selectedProduct.buyingPrice)).toFixed(2)
-      : null;
+    selectedProduct && qty ? (Number(qty) * Number(selectedProduct.buyingPrice)).toFixed(2) : null;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!productId) {
-      setErr('Product is required');
+      setErr("Product is required");
       return;
     }
     if (!vendorId) {
-      setErr('Vendor is required — pick one from the list');
+      setErr("Vendor is required — pick one from the list");
       return;
     }
     if (!exp) {
-      setErr('Expiry date is required');
+      setErr("Expiry date is required");
       return;
     }
     if (mfg && new Date(exp) <= new Date(mfg)) {
-      setErr('Expiry date must be after the manufacture date');
+      setErr("Expiry date must be after the manufacture date");
       return;
     }
     setSubmitting(true);
@@ -465,8 +467,8 @@ function StockModal({ products, onClose, onSubmit }: ModalProps) {
       const msg =
         (e2 as { userMessage?: string }).userMessage ??
         (e2 as { response?: { data?: { error?: string } } })?.response?.data?.error ??
-        (e2 instanceof Error ? e2.message : 'Failed');
-      setErr(Array.isArray(msg) ? msg.join(', ') : String(msg));
+        (e2 instanceof Error ? e2.message : "Failed");
+      setErr(Array.isArray(msg) ? msg.join(", ") : String(msg));
     } finally {
       setSubmitting(false);
     }
@@ -557,35 +559,59 @@ function StockModal({ products, onClose, onSubmit }: ModalProps) {
 
         <div className="rounded-lg border border-brown-100 bg-paper-warm px-3 py-2 text-sm">
           <span className="text-brown-500">Total buying value (qty × cost): </span>
-          <span className="text-ink font-semibold">
-            {formatMoney(estimatedValue, buyCurrency)}
-          </span>
+          <span className="text-ink font-semibold">{formatMoney(estimatedValue, buyCurrency)}</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="label">Batch no.</label>
-            <input className="input font-mono" value={batchNo} onChange={(e) => setBatchNo(e.target.value)} />
+            <input
+              className="input font-mono"
+              value={batchNo}
+              onChange={(e) => setBatchNo(e.target.value)}
+            />
           </div>
           <div>
             <label className="label">Manufacture date</label>
-            <input className="input" type="date" value={mfg} onChange={(e) => setMfg(e.target.value)} />
+            <input
+              className="input"
+              type="date"
+              value={mfg}
+              max={exp || undefined}
+              onChange={(e) => {
+                setMfg(e.target.value);
+                // An expiry can never precede the manufacture date.
+                if (exp && e.target.value && exp < e.target.value) setExp(e.target.value);
+              }}
+            />
           </div>
           <div>
             <label className="label">Expiry date *</label>
-            <input className="input" type="date" value={exp} onChange={(e) => setExp(e.target.value)} />
+            <input
+              className="input"
+              type="date"
+              value={exp}
+              min={mfg || undefined}
+              onChange={(e) => setExp(e.target.value)}
+            />
           </div>
         </div>
 
         <div>
           <label className="label">Notes</label>
-          <textarea className="input min-h-[64px]" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <textarea
+            className="input min-h-[64px]"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
         </div>
 
         <div className="flex flex-col sm:flex-row justify-end gap-2">
-          <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn-ghost" onClick={onClose}>
+            Cancel
+          </button>
           <button type="submit" className="btn-gold" disabled={submitting}>
-            {submitting ? 'Saving…' : 'Create order & generate Inquiry'}
+            {submitting ? "Saving…" : "Create order & generate Inquiry"}
           </button>
         </div>
       </form>
@@ -593,9 +619,11 @@ function StockModal({ products, onClose, onSubmit }: ModalProps) {
   );
 }
 
-function Th({ children, align = 'left' }: { children: React.ReactNode; align?: 'left' | 'right' }) {
+function Th({ children, align = "left" }: { children: React.ReactNode; align?: "left" | "right" }) {
   return (
-    <th className={`px-4 py-3 text-xs font-semibold uppercase tracking-wider ${align === 'right' ? 'text-right' : ''}`}>
+    <th
+      className={`px-4 py-3 text-xs whitespace-nowrap font-semibold uppercase tracking-wider ${align === "right" ? "text-right" : ""}`}
+    >
       {children}
     </th>
   );
@@ -603,14 +631,16 @@ function Th({ children, align = 'left' }: { children: React.ReactNode; align?: '
 
 function Td({
   children,
-  align = 'left',
-  className = '',
+  align = "left",
+  className = "",
 }: {
   children: React.ReactNode;
-  align?: 'left' | 'right';
+  align?: "left" | "right";
   className?: string;
 }) {
   return (
-    <td className={`px-4 py-3 ${align === 'right' ? 'text-right' : ''} ${className}`}>{children}</td>
+    <td className={`px-4 py-3 ${align === "right" ? "text-right" : ""} ${className}`}>
+      {children}
+    </td>
   );
 }

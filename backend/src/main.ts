@@ -18,9 +18,19 @@ async function bootstrap() {
     console.error('[db-repair] skipped:', (err as Error).message);
   }
 
-  const app = await NestFactory.create(AppModule, { cors: true });
+  // Allowed browser origins come from the environment (comma separated).
+  // Empty / unset keeps the permissive default used in local development.
+  const corsOrigins = (process.env.CORS_ORIGIN ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
 
-  app.setGlobalPrefix('api/v1');
+  const app = await NestFactory.create(AppModule, {
+    cors: corsOrigins.length ? { origin: corsOrigins, credentials: true } : true,
+  });
+
+  const apiPrefix = (process.env.API_PREFIX ?? 'api/v1').replace(/^\/|\/$/g, '');
+  app.setGlobalPrefix(apiPrefix);
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -36,10 +46,17 @@ async function bootstrap() {
   );
   app.useGlobalFilters(new HttpExceptionFilter());
 
+  const port = Number(process.env.PORT ?? 3000);
+  // Public base URL of this API (behind ingress / reverse proxy). Falls back to
+  // localhost so nothing changes for local development.
+  const publicUrl = (process.env.PUBLIC_API_URL ?? process.env.APP_URL ?? `http://localhost:${port}`)
+    .replace(/\/$/, '');
+
   const config = new DocumentBuilder()
     .setTitle('Product Management API')
     .setDescription('CRUD + search API for Products with JWT auth')
     .setVersion('1.0')
+    .addServer(publicUrl)
     .addBearerAuth()
     .addTag('auth')
     .addTag('products')
@@ -47,11 +64,10 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/docs', app, document);
 
-  const port = Number(process.env.PORT ?? 3000);
   await app.listen(port);
   // eslint-disable-next-line no-console
-  console.log(`API:     http://localhost:${port}/api/v1`);
+  console.log(`API:     ${publicUrl}/${apiPrefix}`);
   // eslint-disable-next-line no-console
-  console.log(`Swagger: http://localhost:${port}/api/docs`);
+  console.log(`Swagger: ${publicUrl}/api/docs`);
 }
 bootstrap();

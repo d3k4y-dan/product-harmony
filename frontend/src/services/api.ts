@@ -1,8 +1,27 @@
 import axios, { AxiosError } from 'axios';
 import { toast, type ToastDetail } from '../lib/toast';
 
+const env = import.meta.env as Record<string, string | undefined>;
+
+/**
+ * API base URL is fully environment driven:
+ *   VITE_API_URL      full base, e.g. https://erp.example.com/api/v1  (wins)
+ *   VITE_API_DOMAIN   domain only, e.g. https://erp.example.com
+ *   VITE_API_PREFIX   path prefix, default /api/v1
+ * When nothing is set we fall back to the current origin (nginx proxies /api).
+ */
+function resolveBaseUrl(): string {
+  const prefix = `/${(env.VITE_API_PREFIX ?? 'api/v1').replace(/^\/|\/$/g, '')}`;
+  if (env.VITE_API_URL) return env.VITE_API_URL.replace(/\/$/, '');
+  const domain = (env.VITE_API_DOMAIN ?? '').replace(/\/$/, '');
+  if (domain) return `${domain}${prefix}`;
+  return prefix;
+}
+
+export const API_BASE_URL = resolveBaseUrl();
+
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1',
+  baseURL: API_BASE_URL,
 });
 
 const TOKEN_KEY = 'pm_token';

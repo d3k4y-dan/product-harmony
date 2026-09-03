@@ -4,6 +4,7 @@ import { PAYMENT_TERMS, PAYMENT_TERM_LABEL, VENDOR_DOC_TYPES, VENDOR_DOC_LABEL }
 import { useMasterData } from '../hooks/useMasterData';
 import { vendorsService } from '../services/vendors.service';
 import { DocumentUploader, type DocRow } from './DocumentUploader';
+import { isKsaMobileLocal, MOBILE_HELP, toLocalMobile } from '../lib/validators';
 
 interface Props {
   vendor: Vendor | null;
@@ -15,7 +16,6 @@ interface Props {
 // KSA validators — mirror backend regex.
 const CR_RE = /^\d{10}$/;
 const VAT_RE = /^3\d{13}3$/;
-const PHONE_RE = /^\+9665\d{8}$/;
 const IBAN_RE = /^SA\d{22}$/;
 const NAT_ADDR_RE = /^[A-Z]{4}\d{4}$/;
 const POSTAL_RE = /^\d{5}$/;
@@ -36,7 +36,7 @@ const emptyForm: VendorInput = {
   postal_code: '',
   additional_number: '',
   contact_person: '',
-  phone: '+9665',
+  phone: '',
   email: '',
   iban: '',
   bank_name: '',
@@ -72,7 +72,7 @@ export function VendorModal({ vendor, canEdit, onClose, onSaved }: Props) {
         postal_code: vendor.postal_code ?? '',
         additional_number: vendor.additional_number ?? '',
         contact_person: vendor.contact_person ?? '',
-        phone: vendor.phone,
+        phone: toLocalMobile(vendor.phone),
         email: vendor.email ?? '',
         iban: vendor.iban ?? '',
         bank_name: vendor.bank_name ?? '',
@@ -108,7 +108,7 @@ export function VendorModal({ vendor, canEdit, onClose, onSaved }: Props) {
     if (!form.vat_number?.trim()) e.vat_number = 'Required';
     else if (!VAT_RE.test(form.vat_number))
       e.vat_number = 'VAT must be 15 digits starting and ending with 3';
-    if (!PHONE_RE.test(form.phone)) e.phone = 'Format: +9665XXXXXXXX';
+    if (!isKsaMobileLocal(form.phone)) e.phone = MOBILE_HELP;
     if (form.iban && !IBAN_RE.test(form.iban)) e.iban = 'IBAN: SA + 22 digits';
     if (form.national_address_code && !NAT_ADDR_RE.test(form.national_address_code))
       e.national_address_code = '4 uppercase letters + 4 digits';
@@ -296,13 +296,15 @@ export function VendorModal({ vendor, canEdit, onClose, onSaved }: Props) {
                   disabled={!canEdit}
                 />
               </Field>
-              <Field label="Phone (KSA) *" error={errors.phone}>
+              <Field label="Mobile (KSA) *" error={errors.phone}>
                 <input
                   className="input font-mono"
                   value={form.phone}
-                  onChange={(e) => set('phone', e.target.value)}
+                  inputMode="numeric"
+                  maxLength={10}
+                  onChange={(e) => set('phone', e.target.value.replace(/\D/g, '').slice(0, 10))}
                   disabled={!canEdit}
-                  placeholder="+9665XXXXXXXX"
+                  placeholder="0501234567"
                 />
               </Field>
             </Pair>

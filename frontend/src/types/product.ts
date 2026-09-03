@@ -74,6 +74,8 @@ export interface AuthUser {
   email: string;
   name: string;
   role: Role | null;
+  /** Temporary seeded account: only first-admin setup is allowed. */
+  is_bootstrap?: boolean;
 }
 
 export interface UserRow {

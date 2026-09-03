@@ -87,7 +87,7 @@ export class StockAttachmentsController {
     @Body('notes') notes: string | undefined,
     @Req() req: AuthedRequest,
   ) {
-    return this.service.add(id, file, { stage, reference_no, notes }, req.user.email);
+    return this.service.add(id, file, { stage, reference_no, notes }, req.user.id);
   }
 
   @Get(':attachmentId/download')
@@ -112,6 +112,6 @@ export class StockAttachmentsController {
     @Param('attachmentId', new ParseUUIDPipe()) attachmentId: string,
     @Req() req: AuthedRequest,
   ) {
-    return this.service.remove(id, attachmentId, req.user.email);
+    return this.service.remove(id, attachmentId, req.user.id);
   }
 }

@@ -18,6 +18,7 @@ import type { RoleCode } from '../master-data/role.entity';
 import { AttendanceService } from './attendance.service';
 import { UpsertAttendanceDto } from './dto/upsert-attendance.dto';
 import { PunchAttendanceDto } from './dto/punch-attendance.dto';
+import { DecideAttendanceRequestDto } from './dto/attendance-request.dto';
 
 
 interface AuthedRequest {
@@ -53,7 +54,24 @@ export class AttendanceController {
   @Post('punch')
   @Roles('admin', 'manager', 'warehouse', 'sales', 'employee')
   punch(@Body() dto: PunchAttendanceDto, @Req() req: AuthedRequest) {
-    return this.service.punch(dto, req.user.email);
+    return this.service.punch(dto, req.user.id);
+  }
+
+  /** Attendance re-entry requests awaiting approval (manager / admin). */
+  @Get('requests')
+  @Roles('admin', 'manager')
+  requests(@Query('status') status?: string) {
+    return this.service.listRequests(status ?? 'pending');
+  }
+
+  @Post('requests/:id/decision')
+  @Roles('admin', 'manager')
+  decide(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: DecideAttendanceRequestDto,
+    @Req() req: AuthedRequest,
+  ) {
+    return this.service.decideRequest(id, dto.action, req.user.id, req.user.role, dto.note);
   }
 
   @Get()
@@ -68,7 +86,7 @@ export class AttendanceController {
 
   @Post()
   upsert(@Body() dto: UpsertAttendanceDto, @Req() req: AuthedRequest) {
-    return this.service.upsert(dto, req.user.email);
+    return this.service.upsert(dto, req.user.id);
   }
 
   @Delete(':id')

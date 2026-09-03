@@ -10,6 +10,7 @@ import {
 import { useMasterData } from '../hooks/useMasterData';
 import { customersService } from '../services/customers.service';
 import { DocumentUploader, type DocRow } from './DocumentUploader';
+import { isKsaMobileLocal, MOBILE_HELP, toLocalMobile } from '../lib/validators';
 
 interface Props {
   customer: Customer | null;
@@ -20,7 +21,6 @@ interface Props {
 
 const CR_RE = /^\d{10}$/;
 const VAT_RE = /^3\d{13}3$/;
-const PHONE_RE = /^\+9665\d{8}$/;
 const NATID_RE = /^[12]\d{9}$/;
 const NAT_ADDR_RE = /^[A-Z]{4}\d{4}$/;
 const POSTAL_RE = /^\d{5}$/;
@@ -36,7 +36,7 @@ const emptyForm: CustomerInput = {
   vat_number: '',
   national_id: '',
   national_address_code: '',
-  phone: '+9665',
+  phone: '',
   email: '',
   billing_building_number: '',
   billing_street: '',
@@ -77,7 +77,7 @@ export function CustomerModal({ customer, canEdit, onClose, onSaved }: Props) {
         vat_number: customer.vat_number ?? '',
         national_id: customer.national_id ?? '',
         national_address_code: customer.national_address_code ?? '',
-        phone: customer.phone,
+        phone: toLocalMobile(customer.phone),
         email: customer.email ?? '',
         billing_building_number: customer.billing_building_number ?? '',
         billing_street: customer.billing_street ?? '',
@@ -127,7 +127,7 @@ export function CustomerModal({ customer, canEdit, onClose, onSaved }: Props) {
     // National ID / Iqama required for BOTH business and individual customers.
     if (!form.national_id || !NATID_RE.test(form.national_id))
       e.national_id = '10 digits starting with 1 or 2';
-    if (!PHONE_RE.test(form.phone)) e.phone = 'Format: +9665XXXXXXXX';
+    if (!isKsaMobileLocal(form.phone)) e.phone = MOBILE_HELP;
     if (form.email && !/^\S+@\S+\.\S+$/.test(form.email)) e.email = 'Invalid email';
     if (form.national_address_code && !NAT_ADDR_RE.test(form.national_address_code))
       e.national_address_code = '4 letters + 4 digits';
@@ -372,13 +372,15 @@ export function CustomerModal({ customer, canEdit, onClose, onSaved }: Props) {
               />
             </Field>
             <Pair>
-              <Field label="Phone (KSA) *" error={errors.phone}>
+              <Field label="Mobile (KSA) *" error={errors.phone}>
                 <input
                   className="input font-mono"
                   value={form.phone}
-                  onChange={(e) => set('phone', e.target.value)}
+                  inputMode="numeric"
+                  maxLength={10}
+                  onChange={(e) => set('phone', e.target.value.replace(/\D/g, '').slice(0, 10))}
                   disabled={!canEdit}
-                  placeholder="+9665XXXXXXXX"
+                  placeholder="0501234567"
                 />
               </Field>
               <Field label="Email" error={errors.email}>

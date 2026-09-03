@@ -40,7 +40,7 @@ export class StockController {
   @Post()
   @Roles('admin', 'manager', 'employee')
   create(@Body() dto: CreateStockDto, @Req() req: AuthedRequest) {
-    return this.service.create(dto, req.user.email);
+    return this.service.create(dto, req.user.id);
   }
 
   @Patch(':id')
@@ -50,12 +50,12 @@ export class StockController {
     @Body() dto: UpdateStockDto,
     @Req() req: AuthedRequest,
   ) {
-    return this.service.update(id, dto, req.user.email);
+    return this.service.update(id, dto, req.user.id);
   }
 
   @Delete(':id')
   @Roles('admin', 'manager')
   remove(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: AuthedRequest) {
-    return this.service.remove(id, req.user.email);
+    return this.service.remove(id, req.user.id);
   }
 }

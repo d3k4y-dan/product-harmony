@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, DataSource, Repository, Not} from 'typeorm';
+import { Between, DataSource, IsNull, Repository, Not} from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { EmployeeProfile } from './employee-profile.entity';
 import { EmployeeDocument, EmployeeDocType } from './employee-document.entity';
@@ -16,6 +16,7 @@ import { Role } from '../master-data/role.entity';
 import { Department } from '../master-data/department.entity';
 import { Currency } from '../master-data/currency.entity';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
+import { BOOTSTRAP_ADMIN_EMAIL } from '../users/bootstrap';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
 
 /** HR always pays in Saudi Riyal — the currency is fixed, never user-selectable. */
@@ -194,8 +195,15 @@ export class EmployeesService {
         }),
       );
       return profile.id;
-    }).then((id) => this.findOne(id));
+    }).then(async (id) => {
+      // First real admin created → retire the temporary bootstrap account.
+      if (dto.role === 'admin' && dto.email !== BOOTSTRAP_ADMIN_EMAIL) {
+        await this.userRepo.delete({ email: BOOTSTRAP_ADMIN_EMAIL });
+      }
+      return this.findOne(id);
+    });
   }
+
 
   async update(id: string, dto: UpdateEmployeeDto, actor: string) {
     const profile = await this.repo.findOne({ where: { id }, relations: ['user'] });
@@ -335,6 +343,20 @@ export class EmployeesService {
       throw new NotFoundException(
         'No employee profile is linked to your account — ask HR to create one.',
       );
+    return this.overviewFor(profile);
+  }
+
+  /** Same read-only dashboard for any employee — used by the View modal. */
+  async employeeOverview(id: string) {
+    const profile = await this.repo.findOne({
+      where: { id },
+      relations: ['user', 'user.role', 'department', 'salary_currency'],
+    });
+    if (!profile) throw new NotFoundException('Employee not found');
+    return this.overviewFor(profile);
+  }
+
+  private async overviewFor(profile: EmployeeProfile) {
 
     const NON_WORKING = ['absent', 'leave', 'sick_leave', 'holiday'];
     const today = new Date();
@@ -351,7 +373,7 @@ export class EmployeesService {
         where: { employee_id: profile.id, work_date: Between(yearStart, iso(today)) },
       }),
       this.payslipRepo.find({
-        where: { employee_id: profile.id },
+        where: { employee_id: profile.id, deleted_at: IsNull() },
         order: { period: 'DESC' },
         take: 12,
       }),

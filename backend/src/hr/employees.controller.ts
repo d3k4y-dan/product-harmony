@@ -85,6 +85,12 @@ export class EmployeesController {
     createReadStream(photo.storage_path).pipe(res);
   }
 
+  /** Read-only HR dashboard for one employee (admin / manager). */
+  @Get(':id/overview')
+  overview(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.service.employeeOverview(id);
+  }
+
   @Get(':id')
   findOne(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.service.findOne(id);
@@ -93,7 +99,7 @@ export class EmployeesController {
 
   @Post()
   create(@Body() dto: CreateEmployeeDto, @Req() req: AuthedRequest) {
-    return this.service.create(dto, req.user.email);
+    return this.service.create(dto, req.user.id);
   }
 
   @Patch(':id')
@@ -102,7 +108,7 @@ export class EmployeesController {
     @Body() dto: UpdateEmployeeDto,
     @Req() req: AuthedRequest,
   ) {
-    return this.service.update(id, dto, req.user.email);
+    return this.service.update(id, dto, req.user.id);
   }
 
   // --- Optional passport-size profile photo (max 5 MB) ---
@@ -150,7 +156,7 @@ export class EmployeesController {
     @Req() req: AuthedRequest,
   ) {
     if (!file) throw new BadRequestException('Choose a photo to upload');
-    return this.service.setPhoto(id, file, req.user.email);
+    return this.service.setPhoto(id, file, req.user.id);
   }
 
   @Delete(':id/photo')
@@ -198,7 +204,7 @@ export class EmployeesController {
     if (!file) throw new BadRequestException('Choose a file to upload');
     if (!EMPLOYEE_DOC_TYPES.includes(docType as EmployeeDocType))
       throw new BadRequestException('Select a valid document type');
-    return this.service.addDocument(id, docType as EmployeeDocType, file, req.user.email);
+    return this.service.addDocument(id, docType as EmployeeDocType, file, req.user.id);
   }
 
   @Get(':id/documents/:docId/file')

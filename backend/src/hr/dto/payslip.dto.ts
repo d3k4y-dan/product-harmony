@@ -106,5 +106,11 @@ export class UpdatePayslipStatusDto {
   @ApiProperty({ enum: PAYSLIP_STATUSES })
   @IsIn(PAYSLIP_STATUSES, { message: 'Select a valid payslip status' })
   status!: PayslipStatus;
+
+  @ApiPropertyOptional({ description: 'Required when cancelling a payslip' })
+  @IsOptional()
+  @IsString({ message: 'Enter a cancellation reason' })
+  @MaxLength(500)
+  cancel_reason?: string;
 }
 

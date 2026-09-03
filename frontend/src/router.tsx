@@ -18,11 +18,15 @@ import { MyProfilePage } from './pages/MyProfilePage';
 import { LeavePage } from './pages/LeavePage';
 import { PayrollSettingsPage } from './pages/PayrollSettingsPage';
 import { LeaveSettingsPage } from './pages/LeaveSettingsPage';
+import { LeaveApprovalsPage } from './pages/LeaveApprovalsPage';
+import { ResignationsPage } from './pages/ResignationsPage';
+
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { HomeRoute, RoleRoute } from './components/RoleRoute';
-
+import { IntroPage } from './pages/IntroPage';
 
 export const router = createBrowserRouter([
+  { path: '/intro', element: <IntroPage /> },
   { path: '/login', element: <LoginPage /> },
   {
     path: '/',
@@ -99,6 +103,16 @@ export const router = createBrowserRouter([
       { path: 'my-attendance', element: <SelfAttendancePage /> },
       { path: 'my-profile', element: <MyProfilePage /> },
       { path: 'leave', element: <LeavePage /> },
+      { path: 'resignations', element: <ResignationsPage /> },
+
+      {
+        path: 'leave/approvals',
+        element: (
+          <RoleRoute allow={['admin', 'manager', 'supervisor']}>
+            <LeaveApprovalsPage />
+          </RoleRoute>
+        ),
+      },
       {
         path: 'leave/settings',
         element: (

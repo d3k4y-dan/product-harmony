@@ -1,21 +1,24 @@
-import { useEffect, useState } from 'react';
-import { customersService } from '../services/customers.service';
-import type { Customer, CustomerType } from '../types/customer';
-import { PAYMENT_TERM_LABEL } from '../types/customer';
-import { CustomerModal } from '../components/CustomerModal';
-import { useAuth } from '../hooks/useAuth';
+import { useEffect, useState } from "react";
+import { useConfirm } from "../components/Dialog";
+import { customersService } from "../services/customers.service";
+import type { Customer, CustomerType } from "../types/customer";
+import { PAYMENT_TERM_LABEL } from "../types/customer";
+import { CustomerModal } from "../components/CustomerModal";
+import { useAuth } from "../hooks/useAuth";
+import { toLocalMobile } from "../lib/validators";
 
 export function CustomersPage() {
+  const { confirm, dialog } = useConfirm();
   const { user } = useAuth();
   const role = user?.role?.code;
-  const canEdit = role === 'admin' || role === 'manager' || role === 'sales';
-  const canDelete = role === 'admin' || role === 'manager';
+  const canEdit = role === "admin" || role === "manager" || role === "sales";
+  const canDelete = role === "admin" || role === "manager";
 
   const [rows, setRows] = useState<Customer[]>([]);
   const [total, setTotal] = useState(0);
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<'' | 'active' | 'inactive'>('');
-  const [type, setType] = useState<'' | CustomerType>('');
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<"" | "active" | "inactive">("");
+  const [type, setType] = useState<"" | CustomerType>("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Customer | null>(null);
@@ -34,7 +37,7 @@ export function CustomersPage() {
       setRows(data.items);
       setTotal(data.total);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load customers');
+      setError(e instanceof Error ? e.message : "Failed to load customers");
     } finally {
       setLoading(false);
     }
@@ -46,8 +49,13 @@ export function CustomersPage() {
   }, []);
 
   const remove = async (c: Customer) => {
-    if (!window.confirm(`Delete customer "${c.legal_name}"? This removes all uploaded documents.`))
-      return;
+    const ok = await confirm({
+      title: "Delete customer",
+      message: `Delete customer "${c.legal_name}"? This removes all uploaded documents.`,
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+    if (!ok) return;
     await customersService.remove(c.id);
     void load();
   };
@@ -58,7 +66,7 @@ export function CustomersPage() {
         <div>
           <h1 className="font-serif text-2xl text-ink">Customers</h1>
           <p className="text-sm text-brown-500">
-            Saudi-compliant customer register · {total} record{total === 1 ? '' : 's'}
+            Saudi-compliant customer register · {total} record{total === 1 ? "" : "s"}
           </p>
         </div>
         {canEdit && (
@@ -76,7 +84,7 @@ export function CustomersPage() {
             placeholder="Name, CR, National ID, phone, code…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && load()}
+            onKeyDown={(e) => e.key === "Enter" && load()}
           />
         </div>
         <div>
@@ -84,7 +92,7 @@ export function CustomersPage() {
           <select
             className="input"
             value={type}
-            onChange={(e) => setType(e.target.value as '' | CustomerType)}
+            onChange={(e) => setType(e.target.value as "" | CustomerType)}
           >
             <option value="">All</option>
             <option value="business">Business</option>
@@ -96,7 +104,7 @@ export function CustomersPage() {
           <select
             className="input"
             value={status}
-            onChange={(e) => setStatus(e.target.value as '' | 'active' | 'inactive')}
+            onChange={(e) => setStatus(e.target.value as "" | "active" | "inactive")}
           >
             <option value="">All</option>
             <option value="active">Active</option>
@@ -115,91 +123,93 @@ export function CustomersPage() {
       ) : (
         <div className="card overflow-hidden">
           <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[820px]">
-            <thead className="bg-paper-warm text-left text-xs uppercase tracking-wide text-brown-500">
-              <tr>
-                <th className="px-4 py-3">Code</th>
-                <th className="px-4 py-3">Customer</th>
-                <th className="px-4 py-3">Type</th>
-                <th className="px-4 py-3">ID</th>
-                <th className="px-4 py-3">Contact</th>
-                <th className="px-4 py-3">Credit</th>
-                <th className="px-4 py-3">Terms</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((c) => (
-                <tr key={c.id} className="border-t border-brown-100">
-                  <td className="px-4 py-3 font-mono text-ink">{c.code}</td>
-                  <td className="px-4 py-3">
-                    <div className="text-ink font-medium">{c.legal_name}</div>
-                    {c.legal_name_ar && (
-                      <div className="text-xs text-brown-500" dir="rtl">
-                        {c.legal_name_ar}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 capitalize text-ink-muted">{c.customer_type}</td>
-                  <td className="px-4 py-3 text-ink-muted font-mono text-xs">
-                    {c.customer_type === 'business' ? (
-                      <>
-                        <div>CR: {c.cr_number ?? '—'}</div>
-                        <div>VAT: {c.vat_number ?? '—'}</div>
-                      </>
-                    ) : (
-                      <div>ID: {c.national_id ?? '—'}</div>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-ink-muted">
-                    <div>{c.phone}</div>
-                    {c.email && <div className="text-xs">{c.email}</div>}
-                  </td>
-                  <td className="px-4 py-3 text-ink-muted font-mono text-xs">
-                    {Number(c.credit_limit).toFixed(2)} {c.currency?.code ?? ''}
-                  </td>
-                  <td className="px-4 py-3 text-ink-muted">
-                    {PAYMENT_TERM_LABEL[c.payment_terms]}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        c.status === 'active'
-                          ? 'bg-forest-50 text-forest-500'
-                          : 'bg-brown-50 text-brown-500'
-                      }`}
-                    >
-                      {c.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap">
-                    <button
-                      className="btn-ghost !py-1 !px-2 text-xs"
-                      onClick={() => setEditing(c)}
-                    >
-                      {canEdit ? 'Edit' : 'View'}
-                    </button>
-                    {canDelete && (
-                      <button
-                        className="btn-danger !py-1 !px-2 text-xs ml-2"
-                        onClick={() => remove(c)}
-                      >
-                        Delete
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {rows.length === 0 && (
+            <table className="w-full text-sm min-w-[1100px]">
+              <thead className="bg-paper-warm text-left text-xs uppercase tracking-wide text-brown-500">
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-brown-500">
-                    No customers yet.
-                  </td>
+                  <th className="px-4 py-3 whitespace-nowrap">Code</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Customer</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Type</th>
+                  <th className="px-4 py-3 whitespace-nowrap">CR / VAT</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Contact</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Credit</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Terms</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Status</th>
+                  <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((c) => (
+                  <tr key={c.id} className="border-t border-brown-100">
+                    <td className="px-4 py-3 font-mono text-ink whitespace-nowrap">{c.code}</td>
+                    <td className="px-4 py-3 min-w-[220px]">
+                      <div className="text-ink font-medium">{c.legal_name}</div>
+                      {c.legal_name_ar && (
+                        <div className="text-xs text-brown-500" dir="rtl">
+                          {c.legal_name_ar}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 capitalize text-ink-muted whitespace-nowrap">
+                      {c.customer_type}
+                    </td>
+                    <td className="px-4 py-3 text-ink-muted font-mono text-xs whitespace-nowrap">
+                      {c.customer_type === "business" ? (
+                        <>
+                          <div>CR: {c.cr_number ?? "—"}</div>
+                          <div>VAT: {c.vat_number ?? "—"}</div>
+                        </>
+                      ) : (
+                        <div>ID: {c.national_id ?? "—"}</div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-ink-muted whitespace-nowrap">
+                      <div>{toLocalMobile(c.phone)}</div>
+                      {c.email && <div className="text-xs">{c.email}</div>}
+                    </td>
+                    <td className="px-4 py-3 text-ink-muted font-mono text-xs whitespace-nowrap">
+                      {Number(c.credit_limit).toFixed(2)} {c.currency?.code ?? ""}
+                    </td>
+                    <td className="px-4 py-3 text-ink-muted whitespace-nowrap">
+                      {PAYMENT_TERM_LABEL[c.payment_terms]}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                          c.status === "active"
+                            ? "bg-forest-50 text-forest-500"
+                            : "bg-brown-50 text-brown-500"
+                        }`}
+                      >
+                        {c.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <button
+                        className="btn-ghost !py-1 !px-2 text-xs"
+                        onClick={() => setEditing(c)}
+                      >
+                        {canEdit ? "Edit" : "View"}
+                      </button>
+                      {canDelete && (
+                        <button
+                          className="btn-danger !py-1 !px-2 text-xs ml-2"
+                          onClick={() => remove(c)}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {rows.length === 0 && (
+                  <tr>
+                    <td colSpan={9} className="px-4 py-10 text-center text-brown-500">
+                      No customers yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
@@ -219,6 +229,7 @@ export function CustomersPage() {
           }}
         />
       )}
+      {dialog}
     </div>
   );
 }

@@ -16,6 +16,7 @@ import {
 import type { RoleCode } from '../../master-data/role.entity';
 import { CONTRACT_TYPES, EMPLOYMENT_STATUSES } from '../employee-profile.entity';
 import type { ContractType, EmploymentStatus } from '../employee-profile.entity';
+import { IsKsaMobile } from '../../common/phone';
 
 export class CreateEmployeeDto {
   // --- Login credentials ---
@@ -69,8 +70,8 @@ export class CreateEmployeeDto {
   @IsDateString({}, { message: 'Date of birth must be a valid date' })
   date_of_birth?: string;
 
-  @ApiProperty({ example: '+966512345678' })
-  @Matches(/^\+9665\d{8}$/, { message: 'Mobile must be in +9665XXXXXXXX format' })
+  @ApiProperty({ example: '0501234567' })
+  @IsKsaMobile('Mobile must be 10 digits starting with 05 (e.g. 0501234567)')
   mobile!: string;
 
   @ApiPropertyOptional()
@@ -79,9 +80,9 @@ export class CreateEmployeeDto {
   @MaxLength(128)
   emergency_contact_name?: string;
 
-  @ApiPropertyOptional({ example: '+966512345678' })
+  @ApiPropertyOptional({ example: '0501234567' })
   @IsOptional()
-  @Matches(/^\+9665\d{8}$/, { message: 'Emergency phone must be in +9665XXXXXXXX format' })
+  @IsKsaMobile('Emergency phone must be 10 digits starting with 05 (e.g. 0501234567)')
   emergency_contact_phone?: string;
 
   @ApiProperty()
