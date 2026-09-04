@@ -1,6 +1,7 @@
 import { api, getToken } from './api';
 import type {
   AttendanceDayState,
+  AttendanceReport,
   AttendanceRow,
   AttendanceSummary,
   BulkPayslipPayload,
