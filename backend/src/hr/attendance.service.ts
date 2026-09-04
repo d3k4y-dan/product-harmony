@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
-import { Attendance } from './attendance.entity';
+import { Attendance, type AttendanceStatus } from './attendance.entity';
 import { AttendanceRequest } from './attendance-request.entity';
 import { EmployeeProfile } from './employee-profile.entity';
 import { UpsertAttendanceDto } from './dto/upsert-attendance.dto';
