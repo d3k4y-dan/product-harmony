@@ -242,6 +242,124 @@ export class AttendanceService {
     };
   }
 
+  /**
+   * Aggregated attendance report for a date span — one row per employee.
+   * Read-only; available to admin, manager and supervisor.
+   */
+  async report(params: { from?: string; to?: string; employee_id?: string; department_id?: string }) {
+    const from = params.from ?? new Date().toISOString().slice(0, 8) + '01';
+    const to = params.to ?? new Date().toISOString().slice(0, 10);
+    if (Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to)))
+      throw new BadRequestException('Invalid date range');
+    if (to < from) throw new BadRequestException('"To" date cannot be earlier than "From" date');
+
+    const employees = await this.empRepo.find({
+      relations: { department: true },
+      order: { employee_code: 'ASC' },
+    });
+    const scoped = employees.filter(
+      (e) =>
+        (!params.employee_id || e.id === params.employee_id) &&
+        (!params.department_id || e.department_id === params.department_id),
+    );
+
+    const where: Record<string, unknown> = { work_date: Between(from, to) };
+    if (params.employee_id) where.employee_id = params.employee_id;
+    const rows = await this.repo.find({ where });
+
+    const byEmployee = new Map<string, Attendance[]>();
+    for (const r of rows) {
+      const list = byEmployee.get(r.employee_id) ?? [];
+      list.push(r);
+      byEmployee.set(r.employee_id, list);
+    }
+
+    // Saudi working week: Sunday–Thursday. Weekends are not expected days.
+    const scheduledDays = (joinDate: string) => {
+      const start = new Date(`${(joinDate > from ? joinDate : from).slice(0, 10)}T00:00:00Z`);
+      const end = new Date(`${to}T00:00:00Z`);
+      let n = 0;
+      for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+        const day = d.getUTCDay();
+        if (day !== 5 && day !== 6) n += 1;
+      }
+      return n;
+    };
+
+    const items = scoped.map((e) => {
+      const recs = byEmployee.get(e.id) ?? [];
+      const count = (s: AttendanceStatus) => recs.filter((r) => r.status === s).length;
+      const present = count('present');
+      const late = count('late');
+      const halfDay = count('half_day');
+      const absent = count('absent');
+      const leave = count('leave');
+      const sick = count('sick_leave');
+      const holiday = count('holiday');
+      const workedDays = present + late + halfDay;
+      const totalHours = recs.reduce((s, r) => s + Number(r.worked_hours), 0);
+      const overtime = recs.reduce((s, r) => s + Number(r.overtime_hours), 0);
+      const scheduled = scheduledDays(e.join_date);
+      const expected = Math.max(scheduled - holiday, 0);
+      const dates = recs.map((r) => r.work_date).sort();
+
+      return {
+        employee_id: e.id,
+        employee_code: e.employee_code,
+        employee_name: `${e.first_name} ${e.last_name}`.trim(),
+        job_title: e.job_title,
+        department_name: e.department?.name ?? null,
+        employment_status: e.employment_status,
+        join_date: e.join_date,
+        scheduled_days: expected,
+        records: recs.length,
+        days_worked: workedDays,
+        present_days: present,
+        late_days: late,
+        half_days: halfDay,
+        absent_days: absent,
+        leave_days: leave + sick,
+        paid_leave_days: leave,
+        sick_leave_days: sick,
+        holiday_days: holiday,
+        total_hours: totalHours.toFixed(2),
+        overtime_hours: overtime.toFixed(2),
+        avg_hours_per_day: (workedDays ? totalHours / workedDays : 0).toFixed(2),
+        attendance_rate: expected ? Number(((workedDays / expected) * 100).toFixed(1)) : 0,
+        punctuality_rate: workedDays
+          ? Number((((workedDays - late) / workedDays) * 100).toFixed(1))
+          : 0,
+        first_record: dates[0] ?? null,
+        last_record: dates[dates.length - 1] ?? null,
+      };
+    });
+
+    const sum = (pick: (i: (typeof items)[number]) => number) =>
+      items.reduce((s, i) => s + pick(i), 0);
+    const totalWorked = sum((i) => i.days_worked);
+    const totalHours = sum((i) => Number(i.total_hours));
+
+    return {
+      from,
+      to,
+      items,
+      summary: {
+        from,
+        to,
+        employees: items.length,
+        days_worked: totalWorked,
+        absent_days: sum((i) => i.absent_days),
+        leave_days: sum((i) => i.leave_days),
+        total_hours: totalHours.toFixed(2),
+        overtime_hours: sum((i) => Number(i.overtime_hours)).toFixed(2),
+        avg_hours_per_day: (totalWorked ? totalHours / totalWorked : 0).toFixed(2),
+        attendance_rate: items.length
+          ? Number((sum((i) => i.attendance_rate) / items.length).toFixed(1))
+          : 0,
+      },
+    };
+  }
+
   async remove(id: string) {
     const row = await this.repo.findOne({ where: { id } });
     if (!row) throw new NotFoundException('Attendance record not found');
