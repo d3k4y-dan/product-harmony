@@ -1,6 +1,7 @@
 import { api, getToken } from './api';
 import type {
   AttendanceDayState,
+  AttendanceReport,
   AttendanceRow,
   AttendanceSummary,
   BulkPayslipPayload,
@@ -118,6 +119,11 @@ export const attendanceService = {
       '/attendance',
       { params },
     );
+    return data;
+  },
+  /** Aggregated per-employee report for a date span. */
+  async report(params: { from: string; to: string; employee_id?: string }) {
+    const { data } = await api.get<AttendanceReport>('/attendance/report', { params });
     return data;
   },
   async upsert(payload: UpsertAttendancePayload) {
