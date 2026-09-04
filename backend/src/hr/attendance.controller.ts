@@ -74,6 +74,23 @@ export class AttendanceController {
     return this.service.decideRequest(id, dto.action, req.user.id, req.user.role, dto.note);
   }
 
+  /** Aggregated attendance report over a date span (admin / manager / supervisor). */
+  @Get('report')
+  @Roles('admin', 'manager', 'supervisor')
+  report(
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('employee_id') employeeId?: string,
+    @Query('department_id') departmentId?: string,
+  ) {
+    return this.service.report({
+      from,
+      to,
+      employee_id: employeeId,
+      department_id: departmentId,
+    });
+  }
+
   @Get()
   list(
     @Query('employee_id') employeeId?: string,
@@ -82,6 +99,7 @@ export class AttendanceController {
   ) {
     return this.service.list({ employee_id: employeeId, from, to });
   }
+
 
 
   @Post()
