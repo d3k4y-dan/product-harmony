@@ -377,7 +377,7 @@ function Field({
   );
 }
 
-function BarcodePanel({ value, code }: { value: string; code: string }) {
+function BarcodePanel({ value, code: _code }: { value: string; code: string }) {
   const wrapRef = useRef<HTMLDivElement>(null);
 
   const getSvg = (): SVGSVGElement | null =>
