@@ -120,6 +120,11 @@ export const attendanceService = {
     );
     return data;
   },
+  /** Aggregated per-employee report for a date span. */
+  async report(params: { from: string; to: string; employee_id?: string }) {
+    const { data } = await api.get<AttendanceReport>('/attendance/report', { params });
+    return data;
+  },
   async upsert(payload: UpsertAttendancePayload) {
     const { data } = await api.post<AttendanceRow>('/attendance', payload);
     return data;
