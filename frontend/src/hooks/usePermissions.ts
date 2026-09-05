@@ -32,6 +32,8 @@ export function usePermissions() {
     /* ---------- dashboard tabs ---------- */
     canViewGeneralTab: has('admin', 'manager'),
     canViewEmployeesTab: has('admin', 'manager', 'supervisor'),
+    /** Read-only aggregated attendance reporting. */
+    canViewAttendanceReport: has('admin', 'manager', 'supervisor'),
     /** Supervisors see attendance-style people data only — no salary/confidential cards. */
     canViewConfidentialHr: has('admin', 'manager'),
 

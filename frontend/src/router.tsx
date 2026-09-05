@@ -12,6 +12,7 @@ import { SalesPage } from './pages/SalesPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { EmployeesPage } from './pages/EmployeesPage';
 import { AttendancePage } from './pages/AttendancePage';
+import { AttendanceReportPage } from './pages/AttendanceReportPage';
 import { SelfAttendancePage } from './pages/SelfAttendancePage';
 import { PayrollPage } from './pages/PayrollPage';
 import { MyProfilePage } from './pages/MyProfilePage';
@@ -134,6 +135,14 @@ export const router = createBrowserRouter([
         element: (
           <RoleRoute allow={['admin', 'manager']}>
             <EmployeesPage />
+          </RoleRoute>
+        ),
+      },
+      {
+        path: 'attendance/report',
+        element: (
+          <RoleRoute allow={['admin', 'manager', 'supervisor']}>
+            <AttendanceReportPage />
           </RoleRoute>
         ),
       },

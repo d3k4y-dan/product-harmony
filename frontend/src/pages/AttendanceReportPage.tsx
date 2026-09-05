@@ -3,7 +3,7 @@ import { attendanceService } from '../services/hr.service';
 import { Combobox } from '../components/Combobox';
 import { DocumentPreviewModal } from '../components/DocumentPreviewModal';
 import { usePermissions } from '../hooks/usePermissions';
-import { notifyApiError, type ApiError } from '../services/api';
+import type { ApiError } from '../services/api';
 import type {
   AttendanceReportRow,
   AttendanceReportSummary,
