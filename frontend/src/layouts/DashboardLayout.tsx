@@ -101,6 +101,7 @@ export function DashboardLayout() {
               title: 'People',
               icon: IconUsers,
               items: [
+                { to: '/attendance/report', label: 'Attendance report', icon: IconClock },
                 { to: '/leave/approvals', label: 'Leave approvals', icon: IconCalendar },
                 { to: '/resignations', label: 'Resignations', icon: IconIdCard },
                 { to: '/leave/settings', label: 'Leave settings', icon: IconShield },
@@ -115,7 +116,8 @@ export function DashboardLayout() {
               icon: IconUsers,
               items: [
                 { to: '/employees', label: 'Employees', icon: IconIdCard },
-                { to: '/attendance', label: 'Attendance', icon: IconClock },
+                { to: '/attendance', label: 'Attendance', icon: IconClock, end: true },
+                { to: '/attendance/report', label: 'Attendance report', icon: IconClock },
                 { to: '/leave/approvals', label: 'Leave approvals', icon: IconCalendar },
                 { to: '/resignations', label: 'Resignations', icon: IconIdCard },
                 { to: '/leave/settings', label: 'Leave settings', icon: IconShield },
