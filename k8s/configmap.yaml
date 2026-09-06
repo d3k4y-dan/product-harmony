@@ -21,3 +21,7 @@ data:
   REDIS_HOST: "redis"
   REDIS_PORT: "6379"
   QUEUE_PREFIX: "erp"
+  BACKUP_ENABLED: "true"
+  BACKUP_DIR: "/app/backups"
+  BACKUP_RETENTION_DAYS: "30"
+  BACKUP_GDRIVE_CRON: "15 2 * * *"
