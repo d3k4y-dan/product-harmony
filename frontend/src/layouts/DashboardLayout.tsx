@@ -135,7 +135,10 @@ export function DashboardLayout() {
             {
               title: 'Administration',
               icon: IconShield,
-              items: [{ to: '/users', label: 'Users & roles', icon: IconShield }],
+              items: [
+                { to: '/users', label: 'Users & roles', icon: IconShield },
+                { to: '/backups', label: 'Database backups', icon: IconHistory },
+              ],
             },
           ]
         : []),

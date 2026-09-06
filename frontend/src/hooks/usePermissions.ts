@@ -54,6 +54,8 @@ export function usePermissions() {
     canDeleteSales: has('admin', 'manager'),
     canConfirmCredit: has('admin', 'manager', 'supervisor'),
     canManageUsers: has('admin', 'manager'),
+    /** Database backups: run, upload to Drive, clean up old files. */
+    canManageBackups: has('admin', 'manager'),
     canApproveLeave: has('admin', 'manager', 'supervisor'),
     canFinalApproveLeave: has('admin', 'manager'),
     canConfigurePayroll: has('admin', 'manager'),
