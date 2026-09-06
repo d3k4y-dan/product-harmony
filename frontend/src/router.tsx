@@ -21,6 +21,7 @@ import { PayrollSettingsPage } from './pages/PayrollSettingsPage';
 import { LeaveSettingsPage } from './pages/LeaveSettingsPage';
 import { LeaveApprovalsPage } from './pages/LeaveApprovalsPage';
 import { ResignationsPage } from './pages/ResignationsPage';
+import { BackupPage } from './pages/BackupPage';
 
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { HomeRoute, RoleRoute } from './components/RoleRoute';
@@ -119,6 +120,14 @@ export const router = createBrowserRouter([
         element: (
           <RoleRoute allow={['admin', 'manager', 'supervisor']}>
             <LeaveSettingsPage />
+          </RoleRoute>
+        ),
+      },
+      {
+        path: 'backups',
+        element: (
+          <RoleRoute allow={['admin', 'manager']}>
+            <BackupPage />
           </RoleRoute>
         ),
       },
