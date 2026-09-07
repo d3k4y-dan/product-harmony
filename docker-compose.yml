@@ -65,19 +65,10 @@ services:
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       REDIS_DB: ${REDIS_DB:-0}
-      BACKUP_ENABLED: ${BACKUP_ENABLED:-true}
-      BACKUP_DIR: /app/backups
-      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
-      BACKUP_GDRIVE_CRON: ${BACKUP_GDRIVE_CRON:-15 2 * * *}
-      GDRIVE_CLIENT_ID: ${GDRIVE_CLIENT_ID:-}
-      GDRIVE_CLIENT_SECRET: ${GDRIVE_CLIENT_SECRET:-}
-      GDRIVE_REFRESH_TOKEN: ${GDRIVE_REFRESH_TOKEN:-}
-      GDRIVE_FOLDER_ID: ${GDRIVE_FOLDER_ID:-}
     ports:
       - "3000:3000"
     volumes:
       - backend_uploads:/app/uploads
-      - backend_backups:/app/backups
 
   frontend:
     build:
@@ -95,4 +86,3 @@ volumes:
   mysql_data:
   redis_data:
   backend_uploads:
-  backend_backups:
