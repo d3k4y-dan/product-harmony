@@ -6,6 +6,7 @@ import { CreateAdjustmentDto } from './dto/create-adjustment.dto';
 import { Product } from '../products/product.entity';
 import { Stock } from '../stock/stock.entity';
 import { Vendor } from '../vendors/vendor.entity';
+import { normalizePaging, pageResult } from '../common/pagination';
 
 @Injectable()
 export class AdjustmentsService {
@@ -29,7 +30,15 @@ export class AdjustmentsService {
     };
   }
 
-  async findAll(q: { product_id?: string; type?: string; search?: string } = {}) {
+  async findAll(
+    q: {
+      product_id?: string;
+      type?: string;
+      search?: string;
+      page?: string | number;
+      limit?: string | number;
+    } = {},
+  ) {
     const qb = this.repo
       .createQueryBuilder('a')
       .leftJoinAndSelect('a.product', 'product')
@@ -46,8 +55,18 @@ export class AdjustmentsService {
         { term },
       );
     }
-    const rows = await qb.orderBy('a.adjusted_at', 'DESC').take(200).getMany();
-    return { items: rows.map((r) => this.enrich(r)) };
+    const paging = normalizePaging(q.page, q.limit);
+    const [rows, total] = await qb
+      .orderBy('a.adjusted_at', 'DESC')
+      .skip(paging.skip)
+      .take(paging.take)
+      .getManyAndCount();
+    return pageResult(
+      rows.map((r) => this.enrich(r)),
+      total,
+      q.page,
+      q.limit,
+    );
   }
 
   async create(dto: CreateAdjustmentDto, userEmail: string) {

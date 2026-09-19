@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { salesService } from "../services/sales.service";
 import { notifyApiError } from "../services/api";
+import { Pagination } from "../components/Pagination";
 import { SalesOrderModal } from "../components/SalesOrderModal";
 import { SalesPaymentModal } from "../components/SalesPaymentModal";
 import { ConfirmDialog, PromptDialog } from "../components/Dialog";
@@ -35,6 +36,9 @@ export function SalesPage() {
   const { canWriteSales, canDeleteSales, canConfirmCredit, isAdmin, isManager } = usePermissions();
   const canApproveStock = isAdmin || isManager;
   const [rows, setRows] = useState<SalesOrder[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const limit = 20;
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
@@ -113,12 +117,14 @@ export function SalesPage() {
     setLoading(true);
     setError(null);
     try {
-      setRows(
-        await salesService.list({
-          search: search.trim() || undefined,
-          status: status || undefined,
-        }),
-      );
+      const data = await salesService.list({
+        search: search.trim() || undefined,
+        status: status || undefined,
+        page,
+        limit,
+      });
+      setRows(data.items);
+      setTotal(data.total);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load sales orders");
     } finally {
@@ -129,7 +135,7 @@ export function SalesPage() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status]);
+  }, [status, page]);
 
   const advance = async (o: SalesOrder, next: SalesOrderStatus, reason?: string) => {
     try {
@@ -180,7 +186,7 @@ export function SalesPage() {
         <div>
           <h1 className="font-serif text-2xl text-ink">Sales</h1>
           <p className="text-sm text-brown-500">
-            {rows.length} order{rows.length === 1 ? "" : "s"} ·{" "}
+            {total} order{total === 1 ? "" : "s"} ·{" "}
             {formatMoney(totalValue, rows[0]?.currency_code ?? "SAR")} billed ·{" "}
             {formatMoney(outstanding, rows[0]?.currency_code ?? "SAR")} outstanding
             {flagged > 0 && <span className="text-red-600"> · {flagged} high priority</span>}
@@ -201,7 +207,11 @@ export function SalesPage() {
             placeholder="Order no, invoice no, customer…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && load()}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              if (page === 1) void load();
+              else setPage(1);
+            }}
           />
         </div>
         <div>
@@ -555,6 +565,8 @@ export function SalesPage() {
           </tbody>
         </table>
       </div>
+
+      <Pagination page={page} limit={limit} total={total} onPage={setPage} noun="order" />
 
       {(creating || editing) && (
         <SalesOrderModal

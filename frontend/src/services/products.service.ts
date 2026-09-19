@@ -23,8 +23,10 @@ export const productsService = {
     const { data } = await api.delete<{ id: string; deleted: boolean }>(`/products/${id}`);
     return data;
   },
-  async history(id: string) {
-    const { data } = await api.get<ProductHistoryEntry[]>(`/products/${id}/history`);
+  async history(id: string, params: { page?: number; limit?: number } = {}) {
+    const { data } = await api.get<Paginated<ProductHistoryEntry>>(`/products/${id}/history`, {
+      params,
+    });
     return data;
   },
 };

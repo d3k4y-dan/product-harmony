@@ -1,4 +1,5 @@
 import { api, getToken } from './api';
+import type { Paginated } from '../types/product';
 import type {
   SalesDocument,
   SalesOrder,
@@ -9,8 +10,16 @@ import type {
 } from '../types/sales';
 
 export const salesService = {
-  async list(params: { search?: string; status?: string; customer_id?: string } = {}) {
-    const { data } = await api.get<SalesOrder[]>('/sales', { params });
+  async list(
+    params: {
+      search?: string;
+      status?: string;
+      customer_id?: string;
+      page?: number;
+      limit?: number;
+    } = {},
+  ) {
+    const { data } = await api.get<Paginated<SalesOrder>>('/sales', { params });
     return data;
   },
   async get(id: string) {
