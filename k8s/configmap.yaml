@@ -9,8 +9,7 @@ data:
   DB_HOST: "mysql"
   DB_PORT: "3306"
   DB_DATABASE: "product_management"
-  # Fresh MySQL volumes have no schema; "true" lets the backend create it.
-  DB_SYNC: "true"
+  DB_SYNC: "false"
   JWT_EXPIRES_IN: "10m"
   KSA_COMPANY_PREFIX: "6281234"
   MAX_UPLOAD_MB: "10"

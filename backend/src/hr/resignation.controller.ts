@@ -39,9 +39,11 @@ export class ResignationController {
     @Query('status') status?: string,
     @Query('employee_id') employeeId?: string,
     @Query('mine') mine?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
     return this.service.list(
-      { status, employee_id: employeeId, mine: mine === 'true' },
+      { status, employee_id: employeeId, mine: mine === 'true', page, limit },
       req.user,
     );
   }
@@ -62,6 +64,18 @@ export class ResignationController {
     return this.service.preview(id, lastWorkingDate);
   }
 
+
+  /** Contract window check — tells the UI whether resignation is open yet. */
+  @Get('eligibility')
+  @Roles(...ALL_ROLES)
+  async eligibility(@Req() req: AuthedRequest, @Query('employee_id') employeeId?: string) {
+    const privileged = ['admin', 'manager', 'supervisor'].includes(req.user.role ?? '');
+    const id =
+      employeeId && privileged
+        ? employeeId
+        : (await this.service.resolveEmployeeForUser(req.user.id)).id;
+    return this.service.eligibility(id);
+  }
 
   @Post()
   @Roles(...ALL_ROLES)

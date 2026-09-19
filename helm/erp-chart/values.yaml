@@ -73,11 +73,7 @@ config:
   DB_HOST: "mysql"
   DB_PORT: "3306"
   DB_DATABASE: "product_management"
-  # "true" lets the backend create/patch its own tables on boot. A fresh MySQL
-  # volume has no schema, so "false" here makes the API crash with
-  # ER_NO_SUCH_TABLE. Flip to "false" only after the schema is stable and you
-  # manage changes with SQL migrations.
-  DB_SYNC: "true"
+  DB_SYNC: "false"
   JWT_EXPIRES_IN: "10m"
   KSA_COMPANY_PREFIX: "6281234"
   MAX_UPLOAD_MB: "10"

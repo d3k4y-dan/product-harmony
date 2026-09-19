@@ -15,6 +15,7 @@ import { Currency } from '../master-data/currency.entity';
 import { SalesOrderItem } from './sales-order-item.entity';
 
 export type SalesOrderStatus =
+  | 'pending_approval'
   | 'draft'
   | 'confirmed'
   | 'delivered'
@@ -23,6 +24,7 @@ export type SalesOrderStatus =
   | 'cancelled';
 
 export const SALES_ORDER_STATUSES: SalesOrderStatus[] = [
+  'pending_approval',
   'draft',
   'confirmed',
   'delivered',
@@ -31,14 +33,19 @@ export const SALES_ORDER_STATUSES: SalesOrderStatus[] = [
   'cancelled',
 ];
 
-/** Forward-only sales lifecycle; cancellation is allowed before delivery. */
+/**
+ * Forward-only sales lifecycle; cancellation is allowed before delivery.
+ * Orders raised for goods that are not in the warehouse start as
+ * "pending_approval" and only an admin/manager can release them to draft.
+ */
 export const SALES_ALLOWED_FROM: Record<SalesOrderStatus, SalesOrderStatus[]> = {
-  draft: [],
+  pending_approval: [],
+  draft: ['pending_approval'],
   confirmed: ['draft'],
   delivered: ['confirmed'],
   invoiced: ['delivered', 'confirmed'],
   paid: ['invoiced'],
-  cancelled: ['draft', 'confirmed'],
+  cancelled: ['draft', 'confirmed', 'pending_approval'],
 };
 
 @Entity({ name: 'sales_orders' })
@@ -104,6 +111,10 @@ export class SalesOrder {
 
   @Column({ name: 'cancel_reason', type: 'varchar', length: 255, nullable: true })
   cancel_reason!: string | null;
+
+  /** Why the order needs approval — the stock shortfall detected at creation. */
+  @Column({ name: 'stock_warning', type: 'varchar', length: 500, nullable: true })
+  stock_warning!: string | null;
 
   @Column({ type: 'text', nullable: true })
   notes!: string | null;

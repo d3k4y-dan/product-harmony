@@ -1,4 +1,5 @@
 export type SalesOrderStatus =
+  | 'pending_approval'
   | 'draft'
   | 'confirmed'
   | 'delivered'
@@ -7,6 +8,7 @@ export type SalesOrderStatus =
   | 'cancelled';
 
 export const SALES_ORDER_STATUSES: SalesOrderStatus[] = [
+  'pending_approval',
   'draft',
   'confirmed',
   'delivered',
@@ -16,6 +18,7 @@ export const SALES_ORDER_STATUSES: SalesOrderStatus[] = [
 ];
 
 export const SALES_STATUS_LABEL: Record<SalesOrderStatus, string> = {
+  pending_approval: 'Pending approval',
   draft: 'Draft',
   confirmed: 'Confirmed',
   delivered: 'Delivered',
@@ -25,6 +28,7 @@ export const SALES_STATUS_LABEL: Record<SalesOrderStatus, string> = {
 };
 
 export const SALES_STATUS_TONE: Record<SalesOrderStatus, string> = {
+  pending_approval: 'bg-red-50 text-red-600 border-red-200',
   draft: 'bg-paper-warm text-brown-600 border-brown-200',
   confirmed: 'bg-gold-50 text-ink border-gold-200',
   delivered: 'bg-gold-50 text-ink border-gold-200',
@@ -35,16 +39,24 @@ export const SALES_STATUS_TONE: Record<SalesOrderStatus, string> = {
 
 /** Mirrors the backend forward-only machine. */
 export const SALES_ALLOWED_FROM: Record<SalesOrderStatus, SalesOrderStatus[]> = {
-  draft: [],
+  pending_approval: [],
+  draft: ['pending_approval'],
   confirmed: ['draft'],
   delivered: ['confirmed'],
   invoiced: ['delivered', 'confirmed'],
   paid: ['invoiced'],
-  cancelled: ['draft', 'confirmed'],
+  cancelled: ['draft', 'confirmed', 'pending_approval'],
 };
 
+/**
+ * Buttons offered on a row. "Paid" is never one of them — settlement happens
+ * through the Payment dialog, which advances the order automatically. "Draft"
+ * is reached through the approval action, not a status button.
+ */
 export function nextSalesStatuses(current: SalesOrderStatus): SalesOrderStatus[] {
-  return SALES_ORDER_STATUSES.filter((s) => SALES_ALLOWED_FROM[s].includes(current));
+  return SALES_ORDER_STATUSES.filter(
+    (s) => s !== 'paid' && s !== 'draft' && SALES_ALLOWED_FROM[s].includes(current),
+  );
 }
 
 export interface SalesOrderItem {
@@ -118,11 +130,25 @@ export interface SalesPaymentInput {
   note?: string;
 }
 
-export type SalesPaymentState = 'settled' | 'credit_pending' | 'not_received';
+export type SalesPaymentState =
+  | 'settled'
+  | 'partial'
+  | 'unpaid'
+  | 'credit_pending'
+  | 'not_received';
 export const SALES_PAYMENT_STATE_LABEL: Record<SalesPaymentState, string> = {
-  settled: 'Settled',
+  settled: 'Paid in full',
+  partial: 'Partially paid',
+  unpaid: 'Unpaid',
   credit_pending: 'Credit — pending payment',
   not_received: 'Not received',
+};
+export const SALES_PAYMENT_STATE_TONE: Record<SalesPaymentState, string> = {
+  settled: 'bg-forest-50 text-forest-500 border-forest-100',
+  partial: 'bg-gold-50 text-ink border-gold-200',
+  unpaid: 'bg-brown-50 text-brown-600 border-brown-200',
+  credit_pending: 'bg-gold-50 text-ink border-gold-200',
+  not_received: 'bg-red-50 text-red-600 border-red-200',
 };
 
 export interface SalesOrder {
@@ -148,6 +174,8 @@ export interface SalesOrder {
   invoiced_at: string | null;
   paid_at: string | null;
   cancel_reason: string | null;
+  /** Shortfall detected when the order was raised, if any. */
+  stock_warning?: string | null;
   notes: string | null;
   items: SalesOrderItem[];
   payments: SalesPayment[];

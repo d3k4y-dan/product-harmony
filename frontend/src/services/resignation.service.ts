@@ -1,14 +1,30 @@
 import { api } from './api';
+import type { Paginated } from '../types/product';
 import type {
   BenefitPreview,
   CreateResignationPayload,
+  ResignationEligibility,
   ResignationRow,
 } from '../types/resignation';
 
 export const resignationService = {
-  async list(params: { status?: string; employee_id?: string; mine?: boolean } = {}) {
-    const { data } = await api.get<ResignationRow[]>('/resignations', {
+  async list(
+    params: {
+      status?: string;
+      employee_id?: string;
+      mine?: boolean;
+      page?: number;
+      limit?: number;
+    } = {},
+  ) {
+    const { data } = await api.get<Paginated<ResignationRow>>('/resignations', {
       params: { ...params, mine: params.mine ? 'true' : undefined },
+    });
+    return data;
+  },
+  async eligibility(employee_id?: string) {
+    const { data } = await api.get<ResignationEligibility>('/resignations/eligibility', {
+      params: { employee_id },
     });
     return data;
   },

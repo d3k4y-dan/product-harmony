@@ -12,9 +12,11 @@ import { SalesController } from './sales.controller';
 import { Customer } from '../customers/customer.entity';
 import { Product } from '../products/product.entity';
 import { Currency } from '../master-data/currency.entity';
+import { InventoryModule } from '../inventory/inventory.module';
 
 @Module({
   imports: [
+    InventoryModule,
     TypeOrmModule.forFeature([
       SalesOrder,
       SalesOrderItem,

@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { SalesHistory, SalesHistoryAction } from './sales-history.entity';
 import { SalesOrder } from './sales-order.entity';
+import { normalizePaging, pageResult } from '../common/pagination';
 
 const TRACKED_FIELDS: (keyof SalesOrder)[] = [
   'customer_id',
@@ -28,11 +29,15 @@ export class SalesHistoryService {
     @InjectRepository(SalesHistory) private readonly repo: Repository<SalesHistory>,
   ) {}
 
-  listForOrder(orderId: string) {
-    return this.repo.find({
+  async listForOrder(orderId: string, page?: string | number, limit?: string | number) {
+    const p = normalizePaging(page, limit);
+    const [rows, total] = await this.repo.findAndCount({
       where: { order_id: orderId },
       order: { changed_at: 'DESC' },
+      skip: p.skip,
+      take: p.take,
     });
+    return pageResult(rows, total, page, limit);
   }
 
   async logCreate(order: SalesOrder | Record<string, unknown>, actor: string, mgr?: EntityManager) {

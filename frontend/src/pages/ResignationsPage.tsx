@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { resignationService } from '../services/resignation.service';
-import { usePermissions } from '../hooks/usePermissions';
 import { toast } from '../lib/toast';
 import { notifyApiError, type ApiError } from '../services/api';
-import { UserName } from '../components/UserName';
 import {
   RESIGNATION_REASONS,
   RESIGNATION_REASON_LABEL,
-  RESIGNATION_STATUSES,
   RESIGNATION_STATUS_LABEL,
   RESIGNATION_STATUS_TONE,
   type BenefitPreview,
   type CreateResignationPayload,
+  type ResignationEligibility,
   type ResignationReason,
   type ResignationRow,
 } from '../types/resignation';
@@ -32,16 +30,9 @@ const emptyForm = (): CreateResignationPayload => ({
   contact_mobile: '',
 });
 
-type Tab = 'mine' | 'approvals';
-
-/** People → Resignations. Employees file, supervisor → manager → admin sign off. */
+/** My workspace → Resignation. File and track your own resignation only. */
 export function ResignationsPage() {
-  const { isAdmin, canApproveLeave: canReview, isManager, role } = usePermissions();
-
-  const [tab, setTab] = useState<Tab>('mine');
   const [mine, setMine] = useState<ResignationRow[]>([]);
-  const [all, setAll] = useState<ResignationRow[]>([]);
-  const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -49,13 +40,13 @@ export function ResignationsPage() {
   const [form, setForm] = useState<CreateResignationPayload>(emptyForm);
   const [preview, setPreview] = useState<BenefitPreview | null>(null);
   const [saving, setSaving] = useState(false);
+  const [eligibility, setEligibility] = useState<ResignationEligibility | null>(null);
 
   const load = async () => {
     setLoading(true);
     setLoadError(null);
     try {
-      if (tab === 'mine') setMine(await resignationService.list({ mine: true }));
-      else setAll(await resignationService.list({ status: statusFilter || undefined }));
+      setMine(await resignationService.list({ mine: true }));
     } catch (e) {
       setLoadError((e as ApiError).userMessage ?? 'Could not load resignations');
     } finally {
@@ -66,12 +57,31 @@ export function ResignationsPage() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, statusFilter]);
+  }, []);
+
+  // Contract window: resignation only opens in the last 3 months and can never
+  // take effect before the contract expires.
+  useEffect(() => {
+    void resignationService
+      .eligibility()
+      .then((el) => {
+        setEligibility(el);
+        const earliest = el.earliest_resignation_date;
+        if (earliest) {
+          setForm((f) => ({
+            ...f,
+            resignation_date: f.resignation_date < earliest ? earliest : f.resignation_date,
+            last_working_date: f.last_working_date < earliest ? earliest : f.last_working_date,
+          }));
+        }
+      })
+      .catch(() => setEligibility(null));
+  }, []);
 
   // Live end-of-service benefit for the chosen last working day.
   useEffect(() => {
     let cancelled = false;
-    if (tab !== 'mine' || !form.last_working_date) return;
+    if (!form.last_working_date) return;
     void resignationService
       .preview(form.last_working_date)
       .then((p) => !cancelled && setPreview(p))
@@ -79,7 +89,7 @@ export function ResignationsPage() {
     return () => {
       cancelled = true;
     };
-  }, [form.last_working_date, tab]);
+  }, [form.last_working_date]);
 
   const hasOpen = useMemo(
     () => mine.some((r) => r.status.startsWith('pending') || r.status === 'approved'),
@@ -93,6 +103,15 @@ export function ResignationsPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const earliest = eligibility?.earliest_resignation_date ?? null;
+    if (eligibility && !eligibility.eligible) {
+      toast('error', eligibility.reason ?? 'Resignation is not available yet');
+      return;
+    }
+    if (earliest && form.resignation_date < earliest) {
+      toast('error', `The resignation date cannot be before the contract expires on ${earliest}`);
+      return;
+    }
     if (form.last_working_date < form.resignation_date) {
       toast('error', 'The last working day cannot be before the resignation date');
       return;
@@ -121,19 +140,6 @@ export function ResignationsPage() {
     }
   };
 
-  const decide = async (row: ResignationRow, action: 'approve' | 'reject') => {
-    setBusyId(row.id);
-    try {
-      await resignationService.decide(row.id, action);
-      toast('success', `Resignation ${action === 'approve' ? 'approved' : 'rejected'}`);
-      await load();
-    } catch (e) {
-      notifyApiError(e, 'Could not record that decision');
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   const withdraw = async (row: ResignationRow) => {
     setBusyId(row.id);
     try {
@@ -147,53 +153,34 @@ export function ResignationsPage() {
     }
   };
 
-  /** Chain: supervisor clears step 1, manager step 2, admin the final step. */
-  const canDecide = (row: ResignationRow) => {
-    if (row.status === 'pending_admin') return isAdmin;
-    if (row.status === 'pending_manager') return isAdmin || isManager;
-    if (row.status === 'pending_supervisor') return canReview;
-    return false;
-  };
-
-  const rows = tab === 'mine' ? mine : all;
-
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-2xl text-ink">Resignations</h1>
+        <h1 className="font-serif text-2xl text-ink">Resignation</h1>
         <p className="text-sm text-brown-500">
           Sign-off runs supervisor → manager → admin. The end-of-service benefit is 50% of the
           basic salary for every completed year since joining.
         </p>
       </div>
 
-      {canReview && (
-        <div className="flex gap-1 border-b border-brown-100">
-          {(
-            [
-              ['mine', 'My resignation'],
-              ['approvals', 'Approvals'],
-            ] as [Tab, string][]
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={`-mb-px border-b-2 px-4 py-2 text-sm ${
-                tab === key
-                  ? 'border-gold-400 font-medium text-ink'
-                  : 'border-transparent text-brown-500 hover:text-ink'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+      {loadError && <div className="card border-red-200 p-4 text-sm text-red-600">{loadError}</div>}
+
+      {eligibility?.has_contract_end && (
+        <div
+          className={`card p-4 text-sm ${
+            eligibility.eligible
+              ? 'border border-brown-200 bg-paper-warm text-brown-600'
+              : 'border border-amber-200 bg-amber-50 text-amber-700'
+          }`}
+        >
+          {eligibility.eligible
+            ? `Your contract ends on ${eligibility.contract_end_date}. Your resignation cannot take effect before that date.`
+            : (eligibility.reason ??
+              `Resignation opens on ${eligibility.window_opens_on}, three months before your contract ends.`)}
         </div>
       )}
 
-      {loadError && <div className="card border-red-200 p-4 text-sm text-red-600">{loadError}</div>}
-
-      {tab === 'mine' && !hasOpen && (
+      {!hasOpen && eligibility?.eligible !== false && (
         <form className="card space-y-4 p-4" onSubmit={submit}>
           <h2 className="font-serif text-lg text-ink">Submit a resignation</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -203,6 +190,7 @@ export function ResignationsPage() {
                 id="res-date"
                 type="date"
                 className="input"
+                min={eligibility?.earliest_resignation_date ?? undefined}
                 value={form.resignation_date}
                 onChange={(e) => set('resignation_date', e.target.value)}
                 required
@@ -214,7 +202,7 @@ export function ResignationsPage() {
                 id="res-last"
                 type="date"
                 className="input"
-                min={form.resignation_date}
+                min={eligibility?.earliest_resignation_date ?? form.resignation_date}
                 value={form.last_working_date}
                 onChange={(e) => set('last_working_date', e.target.value)}
                 required
@@ -322,66 +310,34 @@ export function ResignationsPage() {
         </form>
       )}
 
-      {tab === 'approvals' && (
-        <div className="card flex flex-wrap items-end gap-3 p-4">
-          <div>
-            <label className="label" htmlFor="res-status">Status</label>
-            <select
-              id="res-status"
-              className="input"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="">All</option>
-              {RESIGNATION_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {RESIGNATION_STATUS_LABEL[s]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <button type="button" className="btn-ghost" onClick={() => void load()}>
-            Refresh
-          </button>
-        </div>
-      )}
-
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-brown-100 text-left text-xs uppercase tracking-wide text-brown-500">
-              {['Employee', 'Dates', 'Reason', 'Service', 'Benefit', 'Status', 'Decided by', ''].map(
-                (h) => (
-                  <th key={h} className="whitespace-nowrap px-3 py-2 font-medium">
-                    {h}
-                  </th>
-                ),
-              )}
+              {['Dates', 'Reason', 'Service', 'Benefit', 'Status', ''].map((h) => (
+                <th key={h} className="whitespace-nowrap px-3 py-2 font-medium">
+                  {h}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
             {loading && (
               <tr>
-                <td colSpan={8} className="px-3 py-8 text-center text-brown-500">
+                <td colSpan={6} className="px-3 py-8 text-center text-brown-500">
                   Loading…
                 </td>
               </tr>
             )}
-            {!loading && !rows.length && (
+            {!loading && !mine.length && (
               <tr>
-                <td colSpan={8} className="px-3 py-8 text-center text-brown-500">
+                <td colSpan={6} className="px-3 py-8 text-center text-brown-500">
                   No resignations
                 </td>
               </tr>
             )}
-            {rows.map((r) => (
+            {mine.map((r) => (
               <tr key={r.id} className="border-b border-brown-50 align-top hover:bg-paper-soft">
-                <td className="px-3 py-2">
-                  <div className="font-medium text-ink">{r.employee_name ?? '—'}</div>
-                  <div className="text-xs text-brown-500">
-                    {r.employee_code ?? ''} {r.job_title ? `· ${r.job_title}` : ''}
-                  </div>
-                </td>
                 <td className="whitespace-nowrap px-3 py-2 text-ink-muted">
                   {r.resignation_date} → {r.last_working_date}
                   <div className="text-xs text-brown-500">{r.notice_period_days} days notice</div>
@@ -410,50 +366,9 @@ export function ResignationsPage() {
                     <div className="text-xs text-brown-500">{r.rejection_reason}</div>
                   )}
                 </td>
-                <td className="px-3 py-2 text-xs text-brown-500">
-                  {r.decided_by ? (
-                    <>
-                      <div className="text-ink-muted">
-                        <UserName value={r.decided_by} />
-                      </div>
-                      <div className="uppercase tracking-wide">{r.decided_by_role}</div>
-                      <div>{r.decided_at?.slice(0, 10)}</div>
-                    </>
-                  ) : (
-                    '—'
-                  )}
-                  {r.supervisor_by && (
-                    <div>
-                      Supervisor: <UserName value={r.supervisor_by} />
-                    </div>
-                  )}
-                  {r.manager_by && (
-                    <div>
-                      Manager: <UserName value={r.manager_by} />
-                    </div>
-                  )}
-                </td>
                 <td className="px-3 py-2">
                   <div className="flex flex-wrap justify-end gap-1">
-                    {tab === 'approvals' && canDecide(r) && (
-                      <>
-                        <button
-                          className="btn-ghost !px-2 !py-1 text-xs"
-                          disabled={busyId === r.id}
-                          onClick={() => void decide(r, 'approve')}
-                        >
-                          Approve
-                        </button>
-                        <button
-                          className="btn-ghost !px-2 !py-1 text-xs text-brown-600"
-                          disabled={busyId === r.id}
-                          onClick={() => void decide(r, 'reject')}
-                        >
-                          Reject
-                        </button>
-                      </>
-                    )}
-                    {tab === 'mine' && r.status.startsWith('pending') && (
+                    {r.status.startsWith('pending') && (
                       <button
                         className="btn-ghost !px-2 !py-1 text-xs text-brown-600"
                         disabled={busyId === r.id}
@@ -470,10 +385,9 @@ export function ResignationsPage() {
         </table>
       </div>
 
-      {tab === 'mine' && hasOpen && (
+      {hasOpen && (
         <p className="text-xs text-brown-500">
-          You already have an active resignation on file{role ? '' : ''} — withdraw it before
-          filing a new one.
+          You already have an active resignation on file — withdraw it before filing a new one.
         </p>
       )}
     </div>

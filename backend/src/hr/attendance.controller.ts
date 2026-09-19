@@ -57,15 +57,19 @@ export class AttendanceController {
     return this.service.punch(dto, req.user.id);
   }
 
-  /** Attendance re-entry requests awaiting approval (manager / admin). */
+  /** Attendance re-entry requests awaiting approval (admin / manager / supervisor). */
   @Get('requests')
-  @Roles('admin', 'manager')
-  requests(@Query('status') status?: string) {
-    return this.service.listRequests(status ?? 'pending');
+  @Roles('admin', 'manager', 'supervisor')
+  requests(
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.service.listRequests(status ?? 'pending', page, limit);
   }
 
   @Post('requests/:id/decision')
-  @Roles('admin', 'manager')
+  @Roles('admin', 'manager', 'supervisor')
   decide(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: DecideAttendanceRequestDto,
@@ -96,8 +100,10 @@ export class AttendanceController {
     @Query('employee_id') employeeId?: string,
     @Query('from') from?: string,
     @Query('to') to?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
-    return this.service.list({ employee_id: employeeId, from, to });
+    return this.service.list({ employee_id: employeeId, from, to, page, limit });
   }
 
 

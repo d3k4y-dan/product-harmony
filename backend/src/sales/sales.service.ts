@@ -21,6 +21,8 @@ import { renderSalesDocumentHtml } from './sales-document-templates';
 import { SalesPayment } from './sales-payment.entity';
 import { RecordSalesPaymentDto } from './dto/record-sales-payment.dto';
 import { SalesHistoryService } from './sales-history.service';
+import { InventoryService } from '../inventory/inventory.service';
+import { paginateArray } from '../common/pagination';
 
 const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 
@@ -36,12 +38,40 @@ export class SalesService {
     @InjectRepository(SalesPayment) private readonly payRepo: Repository<SalesPayment>,
     private readonly dataSource: DataSource,
     private readonly history: SalesHistoryService,
+    private readonly inventory: InventoryService,
   ) {}
+
+  /**
+   * Compares the requested lines against what is physically available right
+   * now. Returns a human sentence when anything is short, otherwise null.
+   */
+  private async stockShortfall(items: SalesOrderItemDto[]) {
+    const overview = await this.inventory.overview();
+    const byProduct = new Map(overview.items.map((r) => [r.product_id, r]));
+    const wanted = new Map<string, number>();
+    for (const i of items)
+      wanted.set(i.product_id, (wanted.get(i.product_id) ?? 0) + Number(i.qty ?? 0));
+
+    const short: string[] = [];
+    for (const [productId, qty] of wanted) {
+      const row = byProduct.get(productId);
+      const available = Number(row?.available_qty ?? 0);
+      if (qty > available + 0.0005) {
+        const uom = row?.uom_code ? ` ${row.uom_code}` : '';
+        short.push(
+          `${row?.product_code ?? 'Product'}: ordered ${qty}${uom}, available ${available.toFixed(3)}${uom}`,
+        );
+      }
+    }
+    return short.length
+      ? `Not enough stock in the warehouse — ${short.join('; ')}.`.slice(0, 500)
+      : null;
+  }
 
   /** Never leak raw ids to clients — every relation is flattened to codes/names. */
   private toDto(o: SalesOrder, payments: SalesPayment[] = []) {
     const outstanding = Number(o.total_amount) - Number(o.amount_paid);
-    const credit = this.creditSummary(payments);
+    const credit = this.creditSummary(o, payments);
     return {
       ...o,
       payments,
@@ -68,7 +98,7 @@ export class SalesService {
    * funds. Once the expected date passes without confirmation — or the credit
    * is cancelled — the order is flagged "Not received" / high priority.
    */
-  private creditSummary(payments: SalesPayment[]) {
+  private creditSummary(order: SalesOrder, payments: SalesPayment[]) {
     const today = new Date().toISOString().slice(0, 10);
     const credits = payments.filter((p) => p.method === 'credit');
     const overdue = credits.filter(
@@ -78,12 +108,18 @@ export class SalesService {
     const pending = credits.filter((p) => p.status === 'pending');
 
     const sum = (rows: SalesPayment[]) => rows.reduce((s, r) => s + Number(r.amount), 0);
-    const payment_state: 'settled' | 'credit_pending' | 'not_received' =
+    const total = Number(order.total_amount ?? 0);
+    const paid = Number(order.amount_paid ?? 0);
+    const payment_state: 'settled' | 'partial' | 'unpaid' | 'credit_pending' | 'not_received' =
       notReceived.length || overdue.length
         ? 'not_received'
         : pending.length
           ? 'credit_pending'
-          : 'settled';
+          : total > 0 && paid + 0.005 >= total
+            ? 'settled'
+            : paid > 0
+              ? 'partial'
+              : 'unpaid';
 
     return {
       payment_state,
@@ -188,7 +224,15 @@ export class SalesService {
     };
   }
 
-  async list(params: { search?: string; status?: string; customer_id?: string } = {}) {
+  async list(
+    params: {
+      search?: string;
+      status?: string;
+      customer_id?: string;
+      page?: string | number;
+      limit?: string | number;
+    } = {},
+  ) {
     const qb = this.repo
       .createQueryBuilder('o')
       .leftJoinAndSelect('o.customer', 'customer')
@@ -209,7 +253,8 @@ export class SalesService {
     }
     const rows = await qb.getMany();
     const payments = await this.paymentsFor(rows.map((r) => r.id));
-    return rows.map((r) => this.toDto(r, payments.get(r.id) ?? []));
+    const dtos = rows.map((r) => this.toDto(r, payments.get(r.id) ?? []));
+    return paginateArray(dtos, params.page, params.limit);
   }
 
   async findOne(id: string) {
@@ -234,6 +279,7 @@ export class SalesService {
     const currency = await this.resolveCurrency(dto.currency_code, customer.currency_id);
     const { rows, subtotal } = await this.buildItems(dto.items);
     const vatRate = dto.vat_rate ?? 15;
+    const shortfall = await this.stockShortfall(dto.items);
 
     const id = await this.dataSource.transaction(async (mgr) => {
       const order = await mgr.save(
@@ -242,7 +288,8 @@ export class SalesService {
           customer_id: customer.id,
           order_date: dto.order_date ?? new Date().toISOString().slice(0, 10),
           expected_delivery_date: dto.expected_delivery_date ?? null,
-          status: 'draft' as SalesOrderStatus,
+          status: (shortfall ? 'pending_approval' : 'draft') as SalesOrderStatus,
+          stock_warning: shortfall,
           currency_id: currency?.id ?? null,
           discount_amount: '0.00',
           amount_paid: '0.00',
@@ -349,6 +396,21 @@ export class SalesService {
       dto.reason?.trim() ? { reason: dto.reason.trim() } : {},
     );
 
+    return this.findOne(id);
+  }
+
+  /** Admin/manager release of an order raised against short stock. */
+  async approveStock(id: string, actor: string) {
+    const order = await this.repo.findOne({ where: { id, deleted_at: IsNull() } });
+    if (!order) throw new NotFoundException('Sales order not found');
+    if (order.status !== 'pending_approval')
+      throw new BadRequestException('Only orders awaiting approval can be approved.');
+    order.status = 'draft';
+    order.updated_by = actor;
+    await this.repo.save(order);
+    await this.history.logStatusChange(order.id, 'pending_approval', 'draft', actor, {
+      reason: order.stock_warning ?? 'Approved despite stock shortage',
+    });
     return this.findOne(id);
   }
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { salesService } from "../services/sales.service";
+import { notifyApiError } from "../services/api";
 import { SalesOrderModal } from "../components/SalesOrderModal";
 import { SalesPaymentModal } from "../components/SalesPaymentModal";
 import { ConfirmDialog, PromptDialog } from "../components/Dialog";
@@ -12,6 +13,7 @@ import {
   SALES_ORDER_STATUSES,
   SALES_PAYMENT_METHOD_LABEL,
   SALES_PAYMENT_STATE_LABEL,
+  SALES_PAYMENT_STATE_TONE,
   SALES_PAYMENT_STATUS_LABEL,
   SALES_PAYMENT_STATUS_TONE,
   SALES_STATUS_LABEL,
@@ -30,7 +32,8 @@ interface PreviewState {
 }
 
 export function SalesPage() {
-  const { canWriteSales, canDeleteSales, canConfirmCredit } = usePermissions();
+  const { canWriteSales, canDeleteSales, canConfirmCredit, isAdmin, isManager } = usePermissions();
+  const canApproveStock = isAdmin || isManager;
   const [rows, setRows] = useState<SalesOrder[]>([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -46,6 +49,7 @@ export function SalesPage() {
   const [paying, setPaying] = useState<SalesOrder | null>(null);
   const [cancelling, setCancelling] = useState<SalesOrder | null>(null);
   const [deleting, setDeleting] = useState<SalesOrder | null>(null);
+  const [approving, setApproving] = useState<SalesOrder | null>(null);
   const [confirmAdvance, setConfirmAdvance] = useState<{
     order: SalesOrder;
     next: SalesOrderStatus;
@@ -271,6 +275,11 @@ export function SalesPage() {
                       High priority
                     </span>
                   )}
+                  {o.status === "pending_approval" && o.stock_warning && (
+                    <div className="mt-1 max-w-[260px] whitespace-normal text-[11px] text-red-600">
+                      {o.stock_warning}
+                    </div>
+                  )}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap min-w-[200px]">
                   <div className="text-ink">{o.customer_name ?? "—"}</div>
@@ -291,19 +300,14 @@ export function SalesPage() {
                   </span>
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
-                  {o.payment_state !== "settled" ? (
-                    <span
-                      className={`inline-flex rounded-md border px-2.5 py-0.5 text-xs font-medium ${
-                        o.payment_state === "not_received"
-                          ? SALES_PAYMENT_STATUS_TONE.not_received
-                          : SALES_PAYMENT_STATUS_TONE.pending
-                      }`}
-                    >
-                      {SALES_PAYMENT_STATE_LABEL[o.payment_state]}
-                    </span>
-                  ) : (
-                    <span className="text-xs text-brown-500">—</span>
-                  )}
+                  <span
+                    className={`inline-flex rounded-md border px-2.5 py-0.5 text-xs font-medium ${
+                      SALES_PAYMENT_STATE_TONE[o.payment_state] ??
+                      SALES_PAYMENT_STATUS_TONE.pending
+                    }`}
+                  >
+                    {SALES_PAYMENT_STATE_LABEL[o.payment_state] ?? o.payment_state}
+                  </span>
                   {o.credit_due_date && o.payment_state === "credit_pending" && (
                     <div className="font-mono text-[11px] text-brown-500">
                       due {o.credit_due_date}
@@ -318,6 +322,14 @@ export function SalesPage() {
                 </td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
                   <div className="flex items-center justify-end gap-2">
+                    {canApproveStock && o.status === "pending_approval" && (
+                      <button
+                        className="btn-ghost !px-2 !py-1 text-xs text-forest-500"
+                        onClick={() => setApproving(o)}
+                      >
+                        Approve
+                      </button>
+                    )}
                     {canWriteSales &&
                       nextSalesStatuses(o.status).map((n) => (
                         <button
@@ -348,7 +360,7 @@ export function SalesPage() {
                         Edit
                       </button>
                     )}
-                    {canDeleteSales && (
+                    {canDeleteSales && (o.status === "draft" || o.status === "cancelled") && (
                       <button
                         className="btn-ghost !px-2 !py-1 text-xs text-brown-600"
                         onClick={() => setDeleting(o)}
@@ -631,7 +643,32 @@ export function SalesPage() {
               toast("success", "Sales order deleted");
               void load();
             } catch (e) {
-              toast("error", e instanceof Error ? e.message : "Could not delete the order");
+              // The API layer already shows the server's explanation; this only
+              // covers anything it could not classify.
+              notifyApiError(e, "Could not delete the order");
+            }
+          }}
+        />
+      )}
+
+      {approving && (
+        <ConfirmDialog
+          title="Approve sales order"
+          tone="gold"
+          confirmLabel="Approve"
+          message={`${approving.order_no} was raised for goods that are not fully in the warehouse.${
+            approving.stock_warning ? ` ${approving.stock_warning}` : ""
+          } Approving moves it to draft so it can be confirmed.`}
+          onCancel={() => setApproving(null)}
+          onConfirm={async () => {
+            const order = approving;
+            setApproving(null);
+            try {
+              await salesService.approve(order.id);
+              toast("success", `${order.order_no} approved`);
+              void load();
+            } catch (e) {
+              notifyApiError(e, "Could not approve the order");
             }
           }}
         />

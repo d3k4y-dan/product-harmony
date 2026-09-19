@@ -25,7 +25,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useMasterData } from '../hooks/useMasterData';
 import { toast } from '../lib/toast';
 
-/** Ordered lifecycle stages shown as a stepper. */
+/** Ordered lifecycle stages shown as a stepper. The pipeline closes at the GRN. */
 const STAGE_ORDER: StockDocType[] = [
   'inquiry',
   'quotation',
@@ -35,9 +35,6 @@ const STAGE_ORDER: StockDocType[] = [
   'shipping',
   'customs_clearance',
   'grn',
-  'putaway',
-  'sales_invoice',
-  'payment_receipt',
 ];
 const TERMINAL: StockDocType[] = ['write_off', 'cancellation'];
 
@@ -154,6 +151,20 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
     current.total_buying_value ??
     (Number(current.qty) * Number(current.buying_price_snapshot)).toFixed(2);
 
+  /**
+   * Money stages open pre-filled from what the system already knows:
+   * the payment total is the goods value and is not editable, other stages
+   * fall back to the closest amount already recorded on this stock row.
+   */
+  const amountFor = (stage: StockDocType): string => {
+    if (stage === 'payment') return Number(totalBuyingValue).toFixed(2);
+    const prior = [...docs]
+      .reverse()
+      .find((d) => d.total_amount && d.doc_type !== stage);
+    return prior?.total_amount ? Number(prior.total_amount).toFixed(2) : Number(totalBuyingValue).toFixed(2);
+  };
+
+
   return (
     <div
       className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-ink/50 p-4 backdrop-blur-sm"
@@ -263,6 +274,8 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
           <StageForm
             docType={activeStage}
             defaultCurrency={buyCur}
+            defaultAmount={amountFor(activeStage)}
+            lockAmount={activeStage === 'payment'}
             skipMode={skipping}
             currentStatus={STOCK_STATUS_LABEL[current.status] ?? current.status}
             onCancel={() => {
@@ -481,6 +494,8 @@ function StageAttachments({
 function StageForm({
   docType,
   defaultCurrency,
+  defaultAmount,
+  lockAmount = false,
   skipMode = false,
   currentStatus,
   onCancel,
@@ -488,6 +503,8 @@ function StageForm({
 }: {
   docType: StockDocType;
   defaultCurrency: string | null;
+  defaultAmount?: string;
+  lockAmount?: boolean;
   skipMode?: boolean;
   currentStatus?: string;
   onCancel: () => void;
@@ -503,7 +520,7 @@ function StageForm({
     ? currencies.map((c) => c.code)
     : FALLBACK_CURRENCIES;
   const [fields, setFields] = useState<Record<string, string>>({});
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(defaultAmount ?? '');
   const [currency, setCurrency] = useState(defaultCurrency ?? currencyCodes[0] ?? 'SAR');
   const [file, setFile] = useState<File | null>(null);
   const [skipReason, setSkipReason] = useState('');
@@ -620,23 +637,27 @@ function StageForm({
                   Total amount{amountRequired && <span className="text-brown-600"> *</span>}
                 </label>
                 <input
-                  className="input"
+                  className={`input ${lockAmount ? 'bg-paper-warm text-ink cursor-not-allowed' : ''}`}
                   type="number"
                   step="0.01"
                   min="0"
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  readOnly={lockAmount}
+                  onChange={(e) => !lockAmount && setAmount(e.target.value)}
                   placeholder="0.00"
                 />
                 <p className="text-xs text-brown-500 mt-1">
-                  Stored with its currency and shown on the printed document.
+                  {lockAmount
+                    ? 'Fixed to the total value of the goods on this stock row — it cannot be changed.'
+                    : 'Pre-filled from the system. Stored with its currency and shown on the printed document.'}
                 </p>
               </div>
               <div>
                 <label className="label">Currency {amount.trim() || amountRequired ? '*' : ''}</label>
                 <select
-                  className="input"
+                  className={`input ${lockAmount ? 'bg-paper-warm cursor-not-allowed' : ''}`}
                   value={currency}
+                  disabled={lockAmount}
                   onChange={(e) => setCurrency(e.target.value)}
                 >
                   {currencyCodes.map((c) => (

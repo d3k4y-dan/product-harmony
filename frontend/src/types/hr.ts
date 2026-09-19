@@ -74,6 +74,9 @@ export interface Employee {
   department_name: string | null;
   join_date: string;
   contract_type: ContractType;
+  contract_start_date: string | null;
+  contract_end_date: string | null;
+  contract_renewal_count: number;
   employment_status: EmploymentStatus;
   basic_salary: string;
   housing_allowance: string;
@@ -111,6 +114,8 @@ export interface CreateEmployeePayload {
   department_id?: string;
   join_date: string;
   contract_type?: ContractType;
+  contract_start_date?: string;
+  contract_end_date?: string;
   employment_status?: EmploymentStatus;
   basic_salary: number;
   housing_allowance?: number;
@@ -278,6 +283,7 @@ export interface Payslip {
   overtime_hours: string;
   status: PayslipStatus;
   paid_at: string | null;
+  cancel_reason?: string | null;
   notes: string | null;
   created_at: string;
 }
@@ -301,6 +307,7 @@ export interface GeneratePayslipPayload {
 /** Non-sensitive employee directory entry for the self check-in screen. */
 export interface EmployeeDirectoryEntry {
   id: string;
+  user_id?: string | null;
   employee_code: string;
   full_name: string;
   job_title: string;
@@ -317,6 +324,32 @@ export interface AttendanceDayState {
   check_in: string | null;
   check_out: string | null;
   worked_hours: string;
+  /** A re-entry for this day is waiting for a manager's decision. */
+  pending_approval?: boolean;
+  pending_requests?: { kind: 'in' | 'out'; time: string }[];
+  pending_kind?: 'in' | 'out';
+  pending_time?: string;
+}
+
+export type AttendanceRequestStatus = 'pending' | 'approved' | 'rejected';
+
+/** Attendance a person re-entered for a day that already had a time recorded. */
+export interface AttendanceRequestRow {
+  id: string;
+  employee_id: string;
+  employee_code: string | null;
+  employee_name: string | null;
+  work_date: string;
+  kind: 'in' | 'out';
+  requested_time: string;
+  current_time_value: string | null;
+  status: AttendanceRequestStatus;
+  requested_by: string | null;
+  decided_by: string | null;
+  decided_role: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  created_at: string;
 }
 
 export interface PunchPayload {
@@ -374,6 +407,9 @@ export interface EmployeeSelfOverview {
     department_name: string | null;
     join_date: string;
     contract_type: ContractType;
+    contract_start_date: string | null;
+    contract_end_date: string | null;
+    contract_renewal_count: number;
     employment_status: EmploymentStatus;
     mobile: string;
     nationality: string | null;
@@ -431,4 +467,23 @@ export interface EmployeeSelfOverview {
     file_name: string;
     uploaded_at: string;
   }[];
+}
+
+
+export interface ContractRenewal {
+  id: string;
+  employee_id: string;
+  previous_start_date: string | null;
+  previous_end_date: string | null;
+  new_start_date: string;
+  new_end_date: string;
+  notes: string | null;
+  created_at: string;
+  created_by: string | null;
+}
+
+export interface RenewContractPayload {
+  new_start_date?: string;
+  new_end_date: string;
+  notes?: string;
 }

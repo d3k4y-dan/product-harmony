@@ -100,3 +100,15 @@ export interface CreateResignationPayload {
   contact_email?: string;
   contact_mobile?: string;
 }
+
+
+export interface ResignationEligibility {
+  employee_id: string;
+  contract_start_date: string | null;
+  has_contract_end: boolean;
+  contract_end_date: string | null;
+  window_opens_on: string | null;
+  earliest_resignation_date: string | null;
+  eligible: boolean;
+  reason: string | null;
+}

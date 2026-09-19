@@ -1,9 +1,12 @@
 import { api, getToken } from './api';
+import type { Paginated } from '../types/product';
 import type {
   AttendanceDayState,
   AttendanceReport,
+  AttendanceRequestRow,
   AttendanceRow,
   AttendanceSummary,
+  ContractRenewal,
   BulkPayslipPayload,
   BulkPayslipResult,
   CreateEmployeePayload,
@@ -18,13 +21,14 @@ import type {
   Payslip,
   PayslipStatus,
   PunchPayload,
+  RenewContractPayload,
   UpdateEmployeePayload,
   UpsertAttendancePayload,
 } from '../types/hr';
 
 export const employeesService = {
-  async list(params: { search?: string; status?: string } = {}) {
-    const { data } = await api.get<Employee[]>('/employees', { params });
+  async list(params: { search?: string; status?: string; page?: number; limit?: number } = {}) {
+    const { data } = await api.get<Paginated<Employee>>('/employees', { params });
     return data;
   },
   async findOne(id: string) {
@@ -38,8 +42,24 @@ export const employeesService = {
     });
     return data;
   },
+  async contractRenewals(id: string) {
+    const { data } = await api.get<ContractRenewal[]>(`/employees/${id}/contract-renewals`);
+    return data;
+  },
+  async renewContract(id: string, payload: RenewContractPayload) {
+    const { data } = await api.post<ContractRenewal>(
+      `/employees/${id}/contract-renewals`,
+      payload,
+    );
+    return data;
+  },
   async myOverview() {
     const { data } = await api.get<EmployeeSelfOverview>('/employees/me/overview');
+    return data;
+  },
+  /** Same read-only dashboard for any employee (admin / manager / supervisor). */
+  async overview(id: string) {
+    const { data } = await api.get<EmployeeSelfOverview>(`/employees/${id}/overview`);
     return data;
   },
   async create(payload: CreateEmployeePayload) {
@@ -114,11 +134,12 @@ export const employeesService = {
 };
 
 export const attendanceService = {
-  async list(params: { employee_id?: string; from?: string; to?: string } = {}) {
-    const { data } = await api.get<{ items: AttendanceRow[]; summary: AttendanceSummary }>(
-      '/attendance',
-      { params },
-    );
+  async list(
+    params: { employee_id?: string; from?: string; to?: string; page?: number; limit?: number } = {},
+  ) {
+    const { data } = await api.get<
+      Paginated<AttendanceRow> & { summary: AttendanceSummary }
+    >('/attendance', { params });
     return data;
   },
   /** Aggregated per-employee report for a date span. */
@@ -133,14 +154,43 @@ export const attendanceService = {
   async remove(id: string) {
     await api.delete(`/attendance/${id}`);
   },
+
+  /**
+   * Re-entered attendance waiting for a decision. Nothing in the attendance
+   * table changes until one of these is approved.
+   */
+  async listRequests(
+    status: 'pending' | 'approved' | 'rejected' | 'all' = 'pending',
+    params: { page?: number; limit?: number } = {},
+  ) {
+    const { data } = await api.get<Paginated<AttendanceRequestRow>>('/attendance/requests', {
+      params: { status, ...params },
+    });
+    return data;
+  },
+  async decideRequest(id: string, action: 'approve' | 'reject', note?: string) {
+    const { data } = await api.post<{ id: string; status: string }>(
+      `/attendance/requests/${id}/decision`,
+      { action, ...(note ? { note } : {}) },
+    );
+    return data;
+  },
 };
 
+
 export const payrollService = {
-  async list(params: { period?: string; employee_id?: string; status?: string } = {}) {
-    const { data } = await api.get<{ items: Payslip[]; summary: PayrollSummaryRow[] }>(
-      '/payroll/payslips',
-      { params },
-    );
+  async list(
+    params: {
+      period?: string;
+      employee_id?: string;
+      status?: string;
+      page?: number;
+      limit?: number;
+    } = {},
+  ) {
+    const { data } = await api.get<
+      Paginated<Payslip> & { summary: PayrollSummaryRow[] }
+    >('/payroll/payslips', { params });
     return data;
   },
   async generate(payload: GeneratePayslipPayload) {
@@ -152,8 +202,12 @@ export const payrollService = {
     return data;
   },
 
-  async setStatus(id: string, status: PayslipStatus) {
-    const { data } = await api.patch<Payslip>(`/payroll/payslips/${id}/status`, { status });
+  /** Cancelling requires a reason; the backend rejects an empty one. */
+  async setStatus(id: string, status: PayslipStatus, cancelReason?: string) {
+    const { data } = await api.patch<Payslip>(`/payroll/payslips/${id}/status`, {
+      status,
+      ...(cancelReason ? { cancel_reason: cancelReason } : {}),
+    });
     return data;
   },
   async remove(id: string) {

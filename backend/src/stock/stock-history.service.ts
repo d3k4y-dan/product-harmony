@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { StockHistory, StockHistoryAction } from './stock-history.entity';
 import { Stock } from './stock.entity';
+import { normalizePaging, pageResult } from '../common/pagination';
 
 const TRACKED_FIELDS: (keyof Stock)[] = [
   'product_id',
@@ -27,11 +28,15 @@ export class StockHistoryService {
     @InjectRepository(StockHistory) private readonly repo: Repository<StockHistory>,
   ) {}
 
-  listForStock(stockId: string) {
-    return this.repo.find({
+  async listForStock(stockId: string, page?: string | number, limit?: string | number) {
+    const p = normalizePaging(page, limit);
+    const [rows, total] = await this.repo.findAndCount({
       where: { stock_id: stockId },
       order: { changed_at: 'DESC' },
+      skip: p.skip,
+      take: p.take,
     });
+    return pageResult(rows, total, page, limit);
   }
 
   async logCreate(stock: Stock, userEmail: string, mgr?: EntityManager) {

@@ -4,6 +4,7 @@ import { customersService } from "../services/customers.service";
 import type { Customer, CustomerType } from "../types/customer";
 import { PAYMENT_TERM_LABEL } from "../types/customer";
 import { CustomerModal } from "../components/CustomerModal";
+import { Pagination } from "../components/Pagination";
 import { useAuth } from "../hooks/useAuth";
 import { toLocalMobile } from "../lib/validators";
 
@@ -16,6 +17,8 @@ export function CustomersPage() {
 
   const [rows, setRows] = useState<Customer[]>([]);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const limit = 20;
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"" | "active" | "inactive">("");
   const [type, setType] = useState<"" | CustomerType>("");
@@ -38,7 +41,8 @@ export function CustomersPage() {
         order,
         status: status || undefined,
         customer_type: type || undefined,
-        limit: 100,
+        page,
+        limit,
       });
       setRows(data.items);
       setTotal(data.total);
@@ -52,7 +56,13 @@ export function CustomersPage() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sort, order]);
+  }, [sort, order, page]);
+
+  /** Filters always restart at the first page. */
+  const apply = () => {
+    if (page === 1) void load();
+    else setPage(1);
+  };
 
   const toggleSort = (col: "code" | "name") => {
     if (sort === col) setOrder((o) => (o === "asc" ? "desc" : "asc"));
@@ -99,7 +109,7 @@ export function CustomersPage() {
             placeholder="Name, CR, National ID, phone, code…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && load()}
+            onKeyDown={(e) => e.key === "Enter" && apply()}
           />
         </div>
         <div>
@@ -142,7 +152,7 @@ export function CustomersPage() {
             <option value="inactive">Inactive</option>
           </select>
         </div>
-        <button className="btn-ghost" onClick={load}>
+        <button className="btn-ghost" onClick={apply}>
           Apply
         </button>
       </div>
@@ -259,6 +269,10 @@ export function CustomersPage() {
             </table>
           </div>
         </div>
+      )}
+
+      {!loading && !error && (
+        <Pagination page={page} limit={limit} total={total} onPage={setPage} noun="customer" />
       )}
 
       {(creating || editing) && (

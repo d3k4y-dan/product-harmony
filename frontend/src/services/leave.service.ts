@@ -1,4 +1,5 @@
 import { api } from './api';
+import type { Paginated } from '../types/product';
 import type {
   ApplyLeavePayload,
   LeaveBalance,
@@ -15,8 +16,16 @@ import type {
 } from '../types/leave';
 
 export const leaveService = {
-  async list(params: { status?: string; employee_id?: string; mine?: boolean } = {}) {
-    const { data } = await api.get<LeaveRequestRow[]>('/leaves', {
+  async list(
+    params: {
+      status?: string;
+      employee_id?: string;
+      mine?: boolean;
+      page?: number;
+      limit?: number;
+    } = {},
+  ) {
+    const { data } = await api.get<Paginated<LeaveRequestRow>>('/leaves', {
       params: { ...params, mine: params.mine ? 'true' : undefined },
     });
     return data;

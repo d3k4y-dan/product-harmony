@@ -53,8 +53,12 @@ export class ProductsController {
 
   @Get(':id/history')
   @ApiOperation({ summary: 'Change history for a product' })
-  findHistory(@Param('id', new ParseUUIDPipe()) id: string) {
-    return this.service.findHistory(id);
+  findHistory(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.service.findHistory(id, page, limit);
   }
 
 

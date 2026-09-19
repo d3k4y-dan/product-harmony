@@ -10,7 +10,14 @@ import { Resignation, type ResignationStatus } from './resignation.entity';
 import { EmployeeProfile } from './employee-profile.entity';
 import type { RoleCode } from '../master-data/role.entity';
 import { CreateResignationDto, DecideResignationDto } from './dto/resignation.dto';
-import { calculateBenefit, canDecide, REVIEW_ROLES, routeStatus } from './resignation.rules';
+import {
+  calculateBenefit,
+  canDecide,
+  contractEligibility,
+  REVIEW_ROLES,
+  routeStatus,
+} from './resignation.rules';
+import { normalizePaging, pageResult } from '../common/pagination';
 
 export interface ResignationActor {
   id: string;
@@ -48,6 +55,17 @@ export class ResignationService {
   }
 
   /** Live benefit figure for a prospective last working day. */
+  /** Can this employee file a resignation today, and from which date? */
+  async eligibility(employeeId: string) {
+    const emp = await this.empRepo.findOne({ where: { id: employeeId } });
+    if (!emp) throw new NotFoundException('Employee not found');
+    return {
+      employee_id: emp.id,
+      contract_start_date: emp.contract_start_date,
+      ...contractEligibility(emp.contract_end_date),
+    };
+  }
+
   async preview(employeeId: string, lastWorkingDate: string) {
     const emp = await this.empRepo.findOne({ where: { id: employeeId } });
     if (!emp) throw new NotFoundException('Employee not found');
@@ -60,7 +78,13 @@ export class ResignationService {
   }
 
   async list(
-    params: { status?: string; employee_id?: string; mine?: boolean },
+    params: {
+      status?: string;
+      employee_id?: string;
+      mine?: boolean;
+      page?: number | string;
+      limit?: number | string;
+    },
     actor: ResignationActor,
   ) {
     const privileged = REVIEW_ROLES.includes(actor.role ?? 'employee');
@@ -74,8 +98,14 @@ export class ResignationService {
       where.employee_id = params.employee_id;
     }
 
-    const rows = await this.repo.find({ where, order: { created_at: 'DESC' } });
-    return rows.map((r) => this.enrich(r));
+    const { skip, take } = normalizePaging(params.page, params.limit);
+    const [rows, total] = await this.repo.findAndCount({
+      where,
+      order: { created_at: 'DESC' },
+      skip,
+      take,
+    });
+    return pageResult(rows.map((r) => this.enrich(r)), total, params.page, params.limit);
   }
 
   async create(dto: CreateResignationDto, actor: ResignationActor) {
@@ -87,6 +117,22 @@ export class ResignationService {
 
     if (dto.last_working_date < employee.join_date)
       throw new BadRequestException('The last working day cannot be before the joining date');
+
+    // Fixed-term contracts: only resignable in the last 3 months, and never
+    // effective before the contract expires.
+    const contract = contractEligibility(employee.contract_end_date);
+    if (contract.has_contract_end) {
+      if (!contract.eligible) throw new BadRequestException(contract.reason ?? 'Not eligible yet');
+      const earliest = contract.earliest_resignation_date!;
+      if (dto.resignation_date < earliest)
+        throw new BadRequestException(
+          `The resignation date cannot be before the contract expires on ${earliest}`,
+        );
+      if (dto.last_working_date < earliest)
+        throw new BadRequestException(
+          `The last working day cannot be before the contract expires on ${earliest}`,
+        );
+    }
 
     const open = await this.repo.findOne({
       where: { employee_id: employee.id },

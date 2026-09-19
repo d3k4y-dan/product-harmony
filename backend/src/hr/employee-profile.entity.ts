@@ -113,6 +113,18 @@ export class EmployeeProfile {
   @Column({ name: 'contract_type', type: 'varchar', length: 16, default: 'full_time' })
   contract_type!: ContractType;
 
+  /** Start of the current contract period. Defaults to the joining date. */
+  @Column({ name: 'contract_start_date', type: 'date', nullable: true })
+  contract_start_date!: string | null;
+
+  /** End of the current contract period — drives resignation eligibility. */
+  @Column({ name: 'contract_end_date', type: 'date', nullable: true })
+  contract_end_date!: string | null;
+
+  /** How many times the contract has been renewed. */
+  @Column({ name: 'contract_renewal_count', type: 'int', default: 0 })
+  contract_renewal_count!: number;
+
   @Column({ name: 'employment_status', type: 'varchar', length: 16, default: 'active' })
   employment_status!: EmploymentStatus;
 

@@ -11,8 +11,10 @@ import { VendorsPage } from './pages/VendorsPage';
 import { SalesPage } from './pages/SalesPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { EmployeesPage } from './pages/EmployeesPage';
+import { EmployeeViewPage } from './pages/EmployeeViewPage';
 import { AttendancePage } from './pages/AttendancePage';
 import { AttendanceReportPage } from './pages/AttendanceReportPage';
+import { AttendanceApprovalsPage } from './pages/AttendanceApprovalsPage';
 import { SelfAttendancePage } from './pages/SelfAttendancePage';
 import { PayrollPage } from './pages/PayrollPage';
 import { MyProfilePage } from './pages/MyProfilePage';
@@ -21,6 +23,7 @@ import { PayrollSettingsPage } from './pages/PayrollSettingsPage';
 import { LeaveSettingsPage } from './pages/LeaveSettingsPage';
 import { LeaveApprovalsPage } from './pages/LeaveApprovalsPage';
 import { ResignationsPage } from './pages/ResignationsPage';
+import { ResignationApprovalsPage } from './pages/ResignationApprovalsPage';
 import { BackupPage } from './pages/BackupPage';
 
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -105,7 +108,15 @@ export const router = createBrowserRouter([
       { path: 'my-attendance', element: <SelfAttendancePage /> },
       { path: 'my-profile', element: <MyProfilePage /> },
       { path: 'leave', element: <LeavePage /> },
-      { path: 'resignations', element: <ResignationsPage /> },
+      { path: 'resignations/resign', element: <ResignationsPage /> },
+      {
+        path: 'resignations/approvals',
+        element: (
+          <RoleRoute allow={['admin', 'manager', 'supervisor']}>
+            <ResignationApprovalsPage />
+          </RoleRoute>
+        ),
+      },
 
       {
         path: 'leave/approvals',
@@ -144,6 +155,22 @@ export const router = createBrowserRouter([
         element: (
           <RoleRoute allow={['admin', 'manager']}>
             <EmployeesPage />
+          </RoleRoute>
+        ),
+      },
+      {
+        path: 'employees/:id',
+        element: (
+          <RoleRoute allow={['admin', 'manager', 'supervisor']}>
+            <EmployeeViewPage />
+          </RoleRoute>
+        ),
+      },
+      {
+        path: 'attendance/approvals',
+        element: (
+          <RoleRoute allow={['admin', 'manager', 'supervisor']}>
+            <AttendanceApprovalsPage />
           </RoleRoute>
         ),
       },

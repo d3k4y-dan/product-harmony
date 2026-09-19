@@ -3,10 +3,14 @@ import { Link } from 'react-router-dom';
 import { usersService } from '../services/users.service';
 import type { UserRow } from '../types/product';
 import { usePermissions } from '../hooks/usePermissions';
+import { Pagination } from '../components/Pagination';
 
 export function UsersPage() {
   const { canManageUsers } = usePermissions();
   const [users, setUsers] = useState<UserRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const limit = 20;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -14,7 +18,9 @@ export function UsersPage() {
     setLoading(true);
     setError(null);
     try {
-      setUsers(await usersService.list());
+      const res = await usersService.list({ page, limit });
+      setUsers(res.items);
+      setTotal(res.total);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load users');
     } finally {
@@ -25,7 +31,8 @@ export function UsersPage() {
   useEffect(() => {
     if (canManageUsers) void load();
     else setLoading(false);
-  }, [canManageUsers]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canManageUsers, page]);
 
   if (!canManageUsers) {
     return (
@@ -42,7 +49,7 @@ export function UsersPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-serif text-2xl text-ink">Users &amp; roles</h1>
-        <span className="text-sm text-brown-500">{users.length} accounts</span>
+        <span className="text-sm text-brown-500">{total} accounts</span>
       </div>
 
       <div
@@ -68,6 +75,7 @@ export function UsersPage() {
           </button>
         </div>
       ) : (
+        <>
         <div className="card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm min-w-[560px]">
@@ -109,6 +117,8 @@ export function UsersPage() {
             </table>
           </div>
         </div>
+        <Pagination page={page} limit={limit} total={total} onPage={setPage} noun="account" />
+        </>
       )}
     </div>
   );

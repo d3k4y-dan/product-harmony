@@ -3,6 +3,7 @@ import { Combobox } from './Combobox';
 import { productsService } from '../services/products.service';
 import { customersService } from '../services/customers.service';
 import { salesService } from '../services/sales.service';
+import { inventoryService } from '../services/inventory.service';
 import { useMasterData } from '../hooks/useMasterData';
 import { formatMoney } from '../types/stock';
 import { toast } from '../lib/toast';
@@ -33,6 +34,10 @@ export function SalesOrderModal({
   const { currencies } = useMasterData();
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  /** Live warehouse availability per product, shown next to each line. */
+  const [stockByProduct, setStockByProduct] = useState<
+    Record<string, { available: number; uom: string | null }>
+  >({});
   const [saving, setSaving] = useState(false);
 
   const [customerId, setCustomerId] = useState(order?.customer_id ?? '');
@@ -61,6 +66,21 @@ export function SalesOrderModal({
       ]);
       setProducts(p.items);
       setCustomers(c.items);
+    })();
+    void (async () => {
+      try {
+        const inv = await inventoryService.overview();
+        setStockByProduct(
+          Object.fromEntries(
+            inv.items.map((r) => [
+              r.product_id,
+              { available: Number(r.available_qty), uom: r.uom_code ?? null },
+            ]),
+          ),
+        );
+      } catch {
+        setStockByProduct({});
+      }
     })();
   }, []);
 
@@ -240,6 +260,23 @@ export function SalesOrderModal({
                         onChange={(v) => pickProduct(l.key, v)}
                         placeholder="Search products…"
                       />
+                      {l.product_id && stockByProduct[l.product_id] && (
+                        <p
+                          className={`mt-1 text-xs ${
+                            Number(l.qty || 0) > stockByProduct[l.product_id].available
+                              ? 'text-red-600'
+                              : 'text-brown-500'
+                          }`}
+                        >
+                          In warehouse: {stockByProduct[l.product_id].available.toFixed(3)}
+                          {stockByProduct[l.product_id].uom
+                            ? ` ${stockByProduct[l.product_id].uom}`
+                            : ''}
+                          {Number(l.qty || 0) > stockByProduct[l.product_id].available
+                            ? ' — not enough stock, this order will need approval'
+                            : ''}
+                        </p>
+                      )}
                     </div>
                     <div className="sm:col-span-2">
                       <label className="label">Qty</label>

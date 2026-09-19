@@ -14,6 +14,7 @@ import { QueryProductDto } from './dto/query-product.dto';
 import { Department } from '../master-data/department.entity';
 import { BarcodeCounter } from '../master-data/barcode-counter.entity';
 import { Vendor } from '../vendors/vendor.entity';
+import { normalizePaging, pageResult } from '../common/pagination';
 
 const HISTORY_TRACKED_FIELDS: (keyof Product)[] = [
   'description',
@@ -106,12 +107,16 @@ export class ProductsService {
     return this.enrich(product);
   }
 
-  async findHistory(productId: string) {
+  async findHistory(productId: string, page?: string | number, limit?: string | number) {
     await this.findOne(productId);
-    return this.historyRepo.find({
+    const p = normalizePaging(page, limit);
+    const [rows, total] = await this.historyRepo.findAndCount({
       where: { product_id: productId },
       order: { changed_at: 'DESC' },
+      skip: p.skip,
+      take: p.take,
     });
+    return pageResult(rows, total, page, limit);
   }
 
   async create(dto: CreateProductDto, userEmail: string) {

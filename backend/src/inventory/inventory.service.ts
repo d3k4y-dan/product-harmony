@@ -6,6 +6,7 @@ import { Stock, type StockStatus } from '../stock/stock.entity';
 import { SalesOrderItem } from '../sales/sales-order-item.entity';
 import { SalesOrder, type SalesOrderStatus } from '../sales/sales-order.entity';
 import { ADJUSTMENT_SIGN, StockAdjustment } from './stock-adjustment.entity';
+import { paginateArray } from '../common/pagination';
 
 /**
  * Inventory is a *derived* view — nothing is ever written here.
@@ -91,7 +92,8 @@ export class InventoryService {
     return Number.isFinite(n) ? n : 0;
   }
 
-  async overview(q: { search?: string; status?: string } = {}) {
+  /** Full computed & filtered rows — used internally where the whole set matters. */
+  private async overviewRows(q: { search?: string; status?: string } = {}) {
     const products = await this.productRepo.find({
       where: { deleted_at: IsNull() },
       relations: ['department', 'base_uom', 'vendor'],
@@ -195,14 +197,27 @@ export class InventoryService {
       filtered = filtered.filter((r) => r.status === q.status);
     }
 
+    return filtered;
+  }
+
+  async overview(
+    q: { search?: string; status?: string; page?: string | number; limit?: string | number } = {},
+  ) {
+    const filtered = await this.overviewRows({ search: q.search, status: q.status });
+
     const valueByCurrency = new Map<string, number>();
     for (const r of filtered) {
       const code = r.cost_currency ?? '—';
       valueByCurrency.set(code, (valueByCurrency.get(code) ?? 0) + Number(r.available_value));
     }
 
+    const paged = paginateArray(filtered, q.page, q.limit);
+
     return {
-      items: filtered,
+      items: paged.items,
+      total: paged.total,
+      page: paged.page,
+      limit: paged.limit,
       summary: {
         products: filtered.length,
         in_stock: filtered.filter((r) => r.status === 'in_stock').length,

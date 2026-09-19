@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { employeesService } from '../services/hr.service';
+import { Pagination } from '../components/Pagination';
 import { masterDataService } from '../services/masterData.service';
 import { usePermissions } from '../hooks/usePermissions';
 import { useAuth } from '../hooks/useAuth';
@@ -48,6 +50,8 @@ const EMPTY: FormState = {
   department_id: '',
   join_date: '',
   contract_type: 'full_time',
+  contract_start_date: '',
+  contract_end_date: '',
   employment_status: 'active',
   basic_salary: '',
   housing_allowance: '',
@@ -91,6 +95,7 @@ export function EmployeesPage() {
   const { canManageUsers, isAdmin, isManager } = usePermissions();
   const canEdit = isAdmin || isManager;
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   /** First run: the temporary account may only create the real admin. */
   const setupMode = !!user?.is_bootstrap;
 
@@ -102,6 +107,9 @@ export function EmployeesPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const limit = 20;
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);
@@ -200,11 +208,14 @@ export function EmployeesPage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const list = await employeesService.list({
+      const res = await employeesService.list({
         search: search.trim() || undefined,
         status: status || undefined,
+        page,
+        limit,
       });
-      setRows(list);
+      setRows(res.items);
+      setTotal(res.total);
     } catch (e) {
       setLoadError((e as ApiError).userMessage ?? 'Failed to load employees');
     } finally {
@@ -241,12 +252,18 @@ export function EmployeesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canManageUsers]);
 
+  useEffect(() => {
+    if (!canManageUsers) return;
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
+
   const totals = useMemo(
     () => ({
-      total: rows.length,
+      total,
       active: rows.filter((r) => r.employment_status === 'active').length,
     }),
-    [rows],
+    [rows, total],
   );
 
   if (!canManageUsers) {
@@ -299,6 +316,8 @@ export function EmployeesPage() {
       department_id: e.department_id ?? '',
       join_date: e.join_date,
       contract_type: e.contract_type,
+      contract_start_date: e.contract_start_date ?? '',
+      contract_end_date: e.contract_end_date ?? '',
       employment_status: e.employment_status,
       basic_salary: e.basic_salary,
       housing_allowance: e.housing_allowance,
@@ -343,6 +362,11 @@ export function EmployeesPage() {
     if (!KSA.IBAN.test(form.iban)) e.iban = HELP.IBAN;
     req('job_title');
     req('join_date');
+    if (
+      form.contract_end_date &&
+      form.contract_end_date <= (form.contract_start_date || form.join_date)
+    )
+      e.contract_end_date = 'Contract end must be after the contract start';
     if (form.basic_salary === '' || Number.isNaN(Number(form.basic_salary)))
       e.basic_salary = 'Enter a valid amount';
     else if (Number(form.basic_salary) < 0) e.basic_salary = 'Cannot be negative';
@@ -390,6 +414,8 @@ export function EmployeesPage() {
         department_id: str(form.department_id),
         join_date: form.join_date,
         contract_type: form.contract_type as CreateEmployeePayload['contract_type'],
+        contract_start_date: str(form.contract_start_date),
+        contract_end_date: str(form.contract_end_date),
         employment_status: form.employment_status as EmploymentStatus,
         basic_salary: Number(form.basic_salary),
         housing_allowance: num(form.housing_allowance),
@@ -517,9 +543,16 @@ export function EmployeesPage() {
           placeholder="Search name, code, Iqama or email…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && void load()}
+          onKeyDown={(e) => e.key === 'Enter' && (setPage(1), void load())}
         />
-        <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
+        <select
+          className="input"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
+        >
           <option value="">All statuses</option>
           {EMPLOYMENT_STATUSES.map((s) => (
             <option key={s} value={s}>
@@ -527,7 +560,13 @@ export function EmployeesPage() {
             </option>
           ))}
         </select>
-        <button className="btn-ghost" onClick={() => void load()}>
+        <button
+          className="btn-ghost"
+          onClick={() => {
+            setPage(1);
+            void load();
+          }}
+        >
           Apply
         </button>
       </div>
@@ -542,6 +581,7 @@ export function EmployeesPage() {
           </button>
         </div>
       ) : (
+        <>
         <div className="card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm min-w-[900px]">
@@ -581,6 +621,12 @@ export function EmployeesPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <button
+                        className="btn-ghost !py-1 !px-2 text-xs"
+                        onClick={() => navigate(`/employees/${e.id}`)}
+                      >
+                        View
+                      </button>{' '}
                       <button className="btn-ghost !py-1 !px-2 text-xs" onClick={() => openEdit(e)}>
                         Edit
                       </button>{' '}
@@ -604,6 +650,8 @@ export function EmployeesPage() {
             </table>
           </div>
         </div>
+        <Pagination page={page} limit={limit} total={total} onPage={setPage} noun="employee" />
+        </>
       )}
 
       </>
@@ -920,6 +968,31 @@ export function EmployeesPage() {
                       </option>
                     ))}
                   </select>
+                </Field>
+                <Field
+                  label="Contract start"
+                  help="Defaults to the join date when left empty"
+                  error={errors.contract_start_date}
+                >
+                  <input
+                    className="input"
+                    type="date"
+                    value={form.contract_start_date}
+                    onChange={(e) => set('contract_start_date', e.target.value)}
+                  />
+                </Field>
+                <Field
+                  label="Contract end"
+                  help="Fixed-term contracts only — resignation opens in the last 3 months"
+                  error={errors.contract_end_date}
+                >
+                  <input
+                    className="input"
+                    type="date"
+                    min={form.contract_start_date || form.join_date || undefined}
+                    value={form.contract_end_date}
+                    onChange={(e) => set('contract_end_date', e.target.value)}
+                  />
                 </Field>
                 <Field label="Employment status" error={errors.employment_status}>
                   <select

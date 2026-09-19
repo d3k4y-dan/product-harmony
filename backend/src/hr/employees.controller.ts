@@ -29,6 +29,7 @@ import type { RoleCode } from '../master-data/role.entity';
 import { EmployeesService } from './employees.service';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
+import { RenewContractDto } from './dto/contract-renewal.dto';
 import { EMPLOYEE_DOC_TYPES, EmployeeDocType } from './employee-document.entity';
 
 interface AuthedRequest {
@@ -55,8 +56,13 @@ export class EmployeesController {
   constructor(private readonly service: EmployeesService) {}
 
   @Get()
-  list(@Query('search') search?: string, @Query('status') status?: string) {
-    return this.service.list({ search, status });
+  list(
+    @Query('search') search?: string,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.service.list({ search, status, page, limit });
   }
 
   /** Read-only check used by the employee form — never mutates anything. */
@@ -85,8 +91,9 @@ export class EmployeesController {
     createReadStream(photo.storage_path).pipe(res);
   }
 
-  /** Read-only HR dashboard for one employee (admin / manager). */
+  /** Read-only HR dashboard for one employee (admin / manager / supervisor). */
   @Get(':id/overview')
+  @Roles('admin', 'manager', 'supervisor')
   overview(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.service.employeeOverview(id);
   }
@@ -96,6 +103,23 @@ export class EmployeesController {
     return this.service.findOne(id);
   }
 
+
+  // --- Contract renewals ---
+  @Get(':id/contract-renewals')
+  @Roles('admin', 'manager', 'supervisor')
+  renewals(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.service.listRenewals(id);
+  }
+
+  @Post(':id/contract-renewals')
+  @Roles('admin', 'manager')
+  renew(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: RenewContractDto,
+    @Req() req: AuthedRequest,
+  ) {
+    return this.service.renewContract(id, dto, req.user.id);
+  }
 
   @Post()
   create(@Body() dto: CreateEmployeeDto, @Req() req: AuthedRequest) {

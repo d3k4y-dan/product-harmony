@@ -32,6 +32,11 @@ export const salesService = {
     const { data } = await api.post<SalesOrder>(`/sales/${id}/status`, body);
     return data;
   },
+  /** Admin/manager release of an order parked for insufficient stock. */
+  async approve(id: string) {
+    const { data } = await api.post<SalesOrder>(`/sales/${id}/approve`, {});
+    return data;
+  },
   async recordPayment(id: string, input: SalesPaymentInput) {
     const { data } = await api.post<{ payment: SalesPayment; order: SalesOrder }>(
       `/sales/${id}/payments`,

@@ -140,6 +140,16 @@ export class CreateEmployeeDto {
   @IsIn(CONTRACT_TYPES, { message: 'Select a valid contract type' })
   contract_type?: ContractType;
 
+  @ApiPropertyOptional({ example: '2026-01-01' })
+  @IsOptional()
+  @IsDateString({}, { message: 'Contract start must be a valid date' })
+  contract_start_date?: string;
+
+  @ApiPropertyOptional({ example: '2028-01-01' })
+  @IsOptional()
+  @IsDateString({}, { message: 'Contract end must be a valid date' })
+  contract_end_date?: string;
+
   @ApiPropertyOptional({ enum: EMPLOYMENT_STATUSES })
   @IsOptional()
   @IsIn(EMPLOYMENT_STATUSES, { message: 'Select a valid employment status' })

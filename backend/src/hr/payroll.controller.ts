@@ -41,8 +41,10 @@ export class PayrollController {
     @Query('period') period?: string,
     @Query('employee_id') employeeId?: string,
     @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
-    return this.service.list({ period, employee_id: employeeId, status });
+    return this.service.list({ period, employee_id: employeeId, status, page, limit });
   }
 
   @Get('payslips/:id')

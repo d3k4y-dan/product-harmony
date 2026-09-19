@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { EmployeeProfile } from './employee-profile.entity';
 import { EmployeeDocument } from './employee-document.entity';
+import { ContractRenewal } from './contract-renewal.entity';
 import { Attendance } from './attendance.entity';
 import { AttendanceRequest } from './attendance-request.entity';
 import { Payslip } from './payslip.entity';
@@ -32,6 +33,7 @@ import { ResignationController } from './resignation.controller';
     TypeOrmModule.forFeature([
       EmployeeProfile,
       EmployeeDocument,
+      ContractRenewal,
       Attendance,
       AttendanceRequest,
       Payslip,

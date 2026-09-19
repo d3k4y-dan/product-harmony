@@ -38,8 +38,10 @@ export class SalesController {
     @Query('search') search?: string,
     @Query('status') status?: string,
     @Query('customer_id') customer_id?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
-    return this.service.list({ search, status, customer_id });
+    return this.service.list({ search, status, customer_id, page, limit });
   }
 
   @Get(':id')
@@ -89,6 +91,13 @@ export class SalesController {
     @Req() req: AuthedRequest,
   ) {
     return this.service.changeStatus(id, dto, req.user.id);
+  }
+
+  /** Releases an order that was parked because stock was short. */
+  @Post(':id/approve')
+  @Roles('admin', 'manager')
+  approve(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: AuthedRequest) {
+    return this.service.approveStock(id, req.user.id);
   }
 
   @Get(':id/payments')

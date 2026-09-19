@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { leaveService } from "../services/leave.service";
+import { Pagination } from "../components/Pagination";
 import { usePermissions } from "../hooks/usePermissions";
 import { toast } from "../lib/toast";
 import { notifyApiError, type ApiError } from "../services/api";
@@ -28,13 +29,18 @@ export function LeaveApprovalsPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const limit = 20;
 
   const load = async () => {
     setLoading(true);
     setLoadError(null);
     try {
       if (tab === "requests") {
-        setRows(await leaveService.list({ status: statusFilter || undefined }));
+        const res = await leaveService.list({ status: statusFilter || undefined, page, limit });
+        setRows(res.items);
+        setTotal(res.total);
       } else {
         setOnLeave(await leaveService.onLeave(date));
       }
@@ -48,7 +54,11 @@ export function LeaveApprovalsPage() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, statusFilter, date]);
+  }, [tab, statusFilter, date, page]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab, statusFilter]);
 
   const decide = async (row: LeaveRequestRow, action: "approve" | "reject") => {
     setBusyId(row.id);
@@ -255,7 +265,11 @@ export function LeaveApprovalsPage() {
             </tbody>
           </table>
         </div>
-      ) : (
+      ) : null}
+      {tab === "requests" && (
+        <Pagination page={page} limit={limit} total={total} onPage={setPage} noun="request" />
+      )}
+      {tab === "on-leave" && (
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-paper-warm text-ink">

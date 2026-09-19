@@ -16,6 +16,7 @@ import { LeaveService } from './leave.service';
 import { PayrollSettingsService } from './payroll-settings.service';
 import { randomUUID } from 'crypto';
 import { BulkGeneratePayslipDto, GeneratePayslipDto } from './dto/payslip.dto';
+import { normalizePaging, paginateArray } from '../common/pagination';
 
 /** How often the scheduler checks whether today is the configured pay day. */
 const SCHEDULER_TICK_MS = 60 * 60 * 1000;
@@ -95,26 +96,36 @@ export class PayrollService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  async list(params: { period?: string; employee_id?: string; status?: string }) {
+  async list(params: {
+    period?: string;
+    employee_id?: string;
+    status?: string;
+    page?: number | string;
+    limit?: number | string;
+  }) {
     const where: Record<string, unknown> = {};
     if (params.period) where.period = params.period;
     if (params.employee_id) where.employee_id = params.employee_id;
     if (params.status) where.status = params.status;
     where.deleted_at = IsNull();
-    const rows = await this.repo.find({ where, order: { period: 'DESC', created_at: 'DESC' } });
-    const items = rows.map((r) => this.enrich(r));
 
-    // Totals are grouped per currency — payroll must never mix currencies.
+    // The currency summary always reflects every matching payslip, not just the current page.
+    const allRows = await this.repo.find({ where, order: { period: 'DESC', created_at: 'DESC' } });
+    const allItems = allRows.map((r) => this.enrich(r));
     const byCurrency = new Map<string, { currency_code: string; net_total: number; count: number }>();
-    for (const i of items) {
+    for (const i of allItems) {
       const code = i.currency_code ?? '—';
       const e = byCurrency.get(code) ?? { currency_code: code, net_total: 0, count: 0 };
       e.net_total += Number(i.net_pay);
       e.count += 1;
       byCurrency.set(code, e);
     }
+
+    const { page, limit } = normalizePaging(params.page, params.limit);
+    const paged = paginateArray(allItems, page, limit);
+
     return {
-      items,
+      ...paged,
       summary: [...byCurrency.values()].map((e) => ({
         currency_code: e.currency_code,
         net_total: e.net_total.toFixed(2),

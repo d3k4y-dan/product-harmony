@@ -99,3 +99,62 @@ export function calculateBenefit(
     benefit_amount: amount,
   };
 }
+
+/* ------------------------------------------------------- contract window */
+
+/** Months before the contract ends during which a resignation may be filed. */
+export const RESIGNATION_WINDOW_MONTHS = 3;
+
+export interface ContractEligibility {
+  has_contract_end: boolean;
+  contract_end_date: string | null;
+  /** First day the employee may file a resignation. */
+  window_opens_on: string | null;
+  /** Earliest allowed resignation / last working date. */
+  earliest_resignation_date: string | null;
+  eligible: boolean;
+  reason: string | null;
+}
+
+/** Shift an ISO date back by a number of whole months. */
+function minusMonths(iso: string, months: number): string {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  const base = new Date(Date.UTC(y, (m - 1) - months, 1));
+  const lastDay = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 0)).getUTCDate();
+  base.setUTCDate(Math.min(d, lastDay));
+  return base.toISOString().slice(0, 10);
+}
+
+/**
+ * Employees on a fixed-term contract may only resign inside the last
+ * {@link RESIGNATION_WINDOW_MONTHS} months of that contract, and the
+ * resignation can never take effect before the contract expires.
+ */
+export function contractEligibility(
+  contractEnd: string | null | undefined,
+  today: string = new Date().toISOString().slice(0, 10),
+): ContractEligibility {
+  if (!contractEnd)
+    return {
+      has_contract_end: false,
+      contract_end_date: null,
+      window_opens_on: null,
+      earliest_resignation_date: null,
+      eligible: true,
+      reason: null,
+    };
+
+  const end = contractEnd.slice(0, 10);
+  const opens = minusMonths(end, RESIGNATION_WINDOW_MONTHS);
+  const eligible = today >= opens;
+  return {
+    has_contract_end: true,
+    contract_end_date: end,
+    window_opens_on: opens,
+    earliest_resignation_date: end,
+    eligible,
+    reason: eligible
+      ? null
+      : `Your contract runs until ${end}. A resignation can only be filed from ${opens}, the last ${RESIGNATION_WINDOW_MONTHS} months of the contract.`,
+  };
+}

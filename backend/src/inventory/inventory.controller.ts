@@ -36,20 +36,33 @@ export class InventoryController {
 
   @Get()
   @ApiOperation({ summary: 'Available stock per product, derived from stock and sales' })
-  overview(@Query('search') search?: string, @Query('status') status?: string) {
-    return this.service.overview({ search, status });
+  overview(
+    @Query('search') search?: string,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.service.overview({ search, status, page, limit });
   }
 
   @Get('vendors')
   @ApiOperation({ summary: 'Supplier breakdown of stock on hand and incoming' })
-  vendors(@Query('search') search?: string) {
-    return this.service.vendorBreakdown({ search });
+  vendors(
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.service.vendorBreakdown({ search, page, limit });
   }
 
   @Get('alerts')
   @ApiOperation({ summary: 'Low and out of stock alerts with reorder suggestions' })
-  alerts(@Query('threshold') threshold?: string) {
-    return this.service.alerts(threshold ? Number(threshold) : undefined);
+  alerts(
+    @Query('threshold') threshold?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.service.alerts(threshold ? Number(threshold) : undefined, page, limit);
   }
 
   @Get('adjustments')
@@ -58,8 +71,10 @@ export class InventoryController {
     @Query('product_id') product_id?: string,
     @Query('type') type?: string,
     @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
-    return this.adjustments.findAll({ product_id, type, search });
+    return this.adjustments.findAll({ product_id, type, search, page, limit });
   }
 
   @Post('adjustments')

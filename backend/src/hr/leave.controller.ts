@@ -40,9 +40,11 @@ export class LeaveController {
     @Query('status') status?: string,
     @Query('employee_id') employeeId?: string,
     @Query('mine') mine?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
     return this.service.list(
-      { status, employee_id: employeeId, mine: mine === 'true' },
+      { status, employee_id: employeeId, mine: mine === 'true', page, limit },
       req.user,
     );
   }

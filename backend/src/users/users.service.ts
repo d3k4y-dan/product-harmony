@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Not, Repository } from 'typeorm';
 import { User } from './user.entity';
 import { BOOTSTRAP_ADMIN_EMAIL } from './bootstrap';
+import { normalizePaging, pageResult } from '../common/pagination';
 
 @Injectable()
 export class UsersService {
@@ -39,6 +40,17 @@ export class UsersService {
 
   list() {
     return this.repo.find({ order: { created_at: 'DESC' } });
+  }
+
+  /** Paginated variant for the admin users screen; `list()` above stays full for the directory map. */
+  async listPaged(page?: number | string, limit?: number | string) {
+    const { skip, take } = normalizePaging(page, limit);
+    const [rows, total] = await this.repo.findAndCount({
+      order: { created_at: 'DESC' },
+      skip,
+      take,
+    });
+    return pageResult(rows, total, page, limit);
   }
 
   create(data: Pick<User, 'email' | 'name' | 'password'> & { role_id?: string | null }) {

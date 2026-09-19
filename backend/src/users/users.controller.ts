@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
@@ -27,14 +27,17 @@ export class UsersController {
 
   @Get()
   @Roles('admin', 'manager')
-  async list() {
-    const rows = await this.users.list();
-    return rows.map((u) => ({
-      id: u.id,
-      email: u.email,
-      name: u.name,
-      role: u.role ? { id: u.role.id, code: u.role.code, name: u.role.name } : null,
-      created_at: u.created_at,
-    }));
+  async list(@Query('page') page?: string, @Query('limit') limit?: string) {
+    const result = await this.users.listPaged(page, limit);
+    return {
+      ...result,
+      items: result.items.map((u) => ({
+        id: u.id,
+        email: u.email,
+        name: u.name,
+        role: u.role ? { id: u.role.id, code: u.role.code, name: u.role.name } : null,
+        created_at: u.created_at,
+      })),
+    };
   }
 }

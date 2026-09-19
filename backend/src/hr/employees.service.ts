@@ -9,6 +9,7 @@ import { Between, DataSource, IsNull, Repository, Not} from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { EmployeeProfile } from './employee-profile.entity';
 import { EmployeeDocument, EmployeeDocType } from './employee-document.entity';
+import { ContractRenewal } from './contract-renewal.entity';
 import { Attendance } from './attendance.entity';
 import { Payslip } from './payslip.entity';
 import { User } from '../users/user.entity';
@@ -18,6 +19,8 @@ import { Currency } from '../master-data/currency.entity';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { BOOTSTRAP_ADMIN_EMAIL } from '../users/bootstrap';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
+import { RenewContractDto } from './dto/contract-renewal.dto';
+import { normalizePaging, pageResult } from '../common/pagination';
 
 /** HR always pays in Saudi Riyal — the currency is fixed, never user-selectable. */
 export const HR_CURRENCY_CODE = 'SAR';
@@ -27,6 +30,7 @@ export class EmployeesService {
   constructor(
     @InjectRepository(EmployeeProfile) private readonly repo: Repository<EmployeeProfile>,
     @InjectRepository(EmployeeDocument) private readonly docRepo: Repository<EmployeeDocument>,
+    @InjectRepository(ContractRenewal) private readonly renewalRepo: Repository<ContractRenewal>,
     @InjectRepository(Attendance) private readonly attRepo: Repository<Attendance>,
     @InjectRepository(Payslip) private readonly payslipRepo: Repository<Payslip>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
@@ -109,7 +113,9 @@ export class EmployeesService {
     return `EMP-${String(seq).padStart(5, '0')}`;
   }
 
-  async list(params: { search?: string; status?: string } = {}) {
+  async list(
+    params: { search?: string; status?: string; page?: number | string; limit?: number | string } = {},
+  ) {
     const qb = this.repo
       .createQueryBuilder('e')
       .leftJoinAndSelect('e.user', 'user')
@@ -126,8 +132,10 @@ export class EmployeesService {
         { term },
       );
     }
-    const rows = await qb.getMany();
-    return rows.map((r) => this.enrich(r));
+    const { skip, take } = normalizePaging(params.page, params.limit);
+    qb.skip(skip).take(take);
+    const [rows, total] = await qb.getManyAndCount();
+    return pageResult(rows.map((r) => this.enrich(r)), total, params.page, params.limit);
   }
 
   async findOne(id: string) {
@@ -183,6 +191,8 @@ export class EmployeesService {
           department_id: department?.id ?? null,
           join_date: dto.join_date,
           contract_type: dto.contract_type ?? 'full_time',
+          contract_start_date: dto.contract_start_date ?? dto.join_date,
+          contract_end_date: dto.contract_end_date ?? null,
           employment_status: dto.employment_status ?? 'active',
           basic_salary: dto.basic_salary.toFixed(2),
           housing_allowance: (dto.housing_allowance ?? 0).toFixed(2),
@@ -491,5 +501,48 @@ export class EmployeesService {
       })),
     };
   }
+
+  // --- Contract renewals -------------------------------------------------
+  listRenewals(employeeId: string) {
+    return this.renewalRepo.find({
+      where: { employee_id: employeeId },
+      order: { created_at: 'DESC' },
+    });
+  }
+
+  /** Extend the contract and keep a snapshot of the period being replaced. */
+  async renewContract(employeeId: string, dto: RenewContractDto, actor: string) {
+    const profile = await this.repo.findOne({ where: { id: employeeId } });
+    if (!profile) throw new NotFoundException('Employee not found');
+
+    const newStart = dto.new_start_date ?? profile.contract_end_date ?? profile.join_date;
+    if (dto.new_end_date <= newStart)
+      throw new BadRequestException('The new contract end date must be after its start date');
+    if (profile.contract_end_date && dto.new_end_date <= profile.contract_end_date)
+      throw new BadRequestException(
+        'A renewal must extend the contract beyond the current end date',
+      );
+
+    const renewal = await this.renewalRepo.save(
+      this.renewalRepo.create({
+        employee_id: profile.id,
+        previous_start_date: profile.contract_start_date,
+        previous_end_date: profile.contract_end_date,
+        new_start_date: newStart,
+        new_end_date: dto.new_end_date,
+        notes: dto.notes ?? null,
+        created_by: actor,
+      }),
+    );
+
+    profile.contract_start_date = newStart;
+    profile.contract_end_date = dto.new_end_date;
+    profile.contract_renewal_count = (profile.contract_renewal_count ?? 0) + 1;
+    profile.updated_by = actor;
+    await this.repo.save(profile);
+
+    return renewal;
+  }
+
 }
 

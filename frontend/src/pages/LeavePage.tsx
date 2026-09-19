@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { leaveService } from "../services/leave.service";
+import { Pagination } from "../components/Pagination";
 import { toast } from "../lib/toast";
 import { ConfirmDialog } from "../components/Dialog";
 import { notifyApiError, type ApiError } from "../services/api";
@@ -24,6 +25,9 @@ export function LeavePage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const limit = 20;
 
   const [leaveType, setLeaveType] = useState<LeaveType>("casual");
   const [fromDate, setFromDate] = useState(today());
@@ -37,10 +41,11 @@ export function LeavePage() {
     setLoadError(null);
     try {
       const [list, bal] = await Promise.all([
-        leaveService.list({ status: statusFilter || undefined, mine: true }),
+        leaveService.list({ status: statusFilter || undefined, mine: true, page, limit }),
         leaveService.balances().catch(() => [] as LeaveBalance[]),
       ]);
-      setRows(list);
+      setRows(list.items);
+      setTotal(list.total);
       setBalances(bal);
     } catch (e) {
       setLoadError((e as ApiError).userMessage ?? "Could not load leave requests");
@@ -52,7 +57,7 @@ export function LeavePage() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter]);
+  }, [statusFilter, page]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -190,7 +195,10 @@ export function LeavePage() {
           <select
             className="input"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
           >
             <option value="">All</option>
             {LEAVE_STATUSES.map((s) => (
@@ -291,6 +299,7 @@ export function LeavePage() {
           </tbody>
         </table>
       </div>
+      <Pagination page={page} limit={limit} total={total} onPage={setPage} noun="request" />
 
       {withdrawing && (
         <ConfirmDialog

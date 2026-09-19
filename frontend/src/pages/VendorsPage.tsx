@@ -4,6 +4,7 @@ import { vendorsService } from "../services/vendors.service";
 import type { Vendor } from "../types/vendor";
 import { PAYMENT_TERM_LABEL } from "../types/vendor";
 import { VendorModal } from "../components/VendorModal";
+import { Pagination } from "../components/Pagination";
 import { useAuth } from "../hooks/useAuth";
 import { toLocalMobile } from "../lib/validators";
 
@@ -13,6 +14,8 @@ export function VendorsPage() {
   const canEdit = user?.role?.code === "admin" || user?.role?.code === "manager";
   const [rows, setRows] = useState<Vendor[]>([]);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const limit = 20;
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"" | "active" | "inactive">("");
   const [searchField, setSearchField] = useState("");
@@ -33,7 +36,8 @@ export function VendorsPage() {
         status: status || undefined,
         sort,
         order,
-        limit: 100,
+        page,
+        limit,
       });
       setRows(data.items);
       setTotal(data.total);
@@ -47,7 +51,13 @@ export function VendorsPage() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sort, order]);
+  }, [sort, order, page]);
+
+  /** Filters always restart at the first page. */
+  const apply = () => {
+    if (page === 1) void load();
+    else setPage(1);
+  };
 
   const toggleSort = (col: "code" | "name") => {
     if (sort === col) setOrder((o) => (o === "asc" ? "desc" : "asc"));
@@ -94,7 +104,7 @@ export function VendorsPage() {
             placeholder="Name, CR, VAT, phone, code…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && load()}
+            onKeyDown={(e) => e.key === "Enter" && apply()}
           />
         </div>
         <div>
@@ -124,7 +134,7 @@ export function VendorsPage() {
             <option value="inactive">Inactive</option>
           </select>
         </div>
-        <button className="btn-ghost" onClick={load}>
+        <button className="btn-ghost" onClick={apply}>
           Apply
         </button>
       </div>
@@ -228,6 +238,10 @@ export function VendorsPage() {
             </table>
           </div>
         </div>
+      )}
+
+      {!loading && !error && (
+        <Pagination page={page} limit={limit} total={total} onPage={setPage} noun="vendor" />
       )}
 
       {(creating || editing) && (

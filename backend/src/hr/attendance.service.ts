@@ -6,6 +6,7 @@ import { AttendanceRequest } from './attendance-request.entity';
 import { EmployeeProfile } from './employee-profile.entity';
 import { UpsertAttendanceDto } from './dto/upsert-attendance.dto';
 import { PunchAttendanceDto } from './dto/punch-attendance.dto';
+import { normalizePaging, pageResult, paginateArray } from '../common/pagination';
 
 const NON_WORKING: string[] = ['absent', 'leave', 'sick_leave', 'holiday'];
 
@@ -36,7 +37,13 @@ export class AttendanceService {
     return mins > 0 ? mins / 60 : 0;
   }
 
-  async list(params: { employee_id?: string; from?: string; to?: string }) {
+  async list(params: {
+    employee_id?: string;
+    from?: string;
+    to?: string;
+    page?: number | string;
+    limit?: number | string;
+  }) {
     const from = params.from ?? new Date().toISOString().slice(0, 8) + '01';
     const to = params.to ?? new Date().toISOString().slice(0, 10);
     if (Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to)))
@@ -45,11 +52,12 @@ export class AttendanceService {
     const where: Record<string, unknown> = { work_date: Between(from, to) };
     if (params.employee_id) where.employee_id = params.employee_id;
 
-    const rows = await this.repo.find({
+    // The summary always reflects every matching record, not just the current page.
+    const allRows = await this.repo.find({
       where,
       order: { work_date: 'DESC' },
     });
-    const items = rows.map((r) => this.enrich(r));
+    const items = allRows.map((r) => this.enrich(r));
 
     const summary = {
       from,
@@ -61,7 +69,9 @@ export class AttendanceService {
       total_hours: items.reduce((s, i) => s + Number(i.worked_hours), 0).toFixed(2),
       total_overtime: items.reduce((s, i) => s + Number(i.overtime_hours), 0).toFixed(2),
     };
-    return { items, summary };
+    const { page, limit } = normalizePaging(params.page, params.limit);
+    const paged = paginateArray(items, page, limit);
+    return { ...paged, summary };
   }
 
   /** Create or overwrite the single row for that employee/day. */
@@ -120,6 +130,7 @@ export class AttendanceService {
       .filter((e) => e.employment_status !== 'terminated')
       .map((e) => ({
         id: e.id,
+        user_id: e.user_id ?? null,
         employee_code: e.employee_code,
         full_name: `${e.first_name} ${e.last_name}`.trim(),
         job_title: e.job_title,
@@ -368,13 +379,15 @@ export class AttendanceService {
   }
 
   /** Re-entry requests awaiting (or already given) a manager decision. */
-  async listRequests(status = 'pending') {
-    const rows = await this.reqRepo.find({
+  async listRequests(status = 'pending', page?: number | string, limit?: number | string) {
+    const { skip, take } = normalizePaging(page, limit);
+    const [rows, total] = await this.reqRepo.findAndCount({
       where: status === 'all' ? {} : { status: status as 'pending' },
       order: { created_at: 'DESC' },
-      take: 200,
+      skip,
+      take,
     });
-    return rows.map((r) => ({
+    const items = rows.map((r) => ({
       id: r.id,
       employee_id: r.employee_id,
       employee_code: r.employee?.employee_code ?? null,
@@ -393,6 +406,7 @@ export class AttendanceService {
       decision_note: r.decision_note,
       created_at: r.created_at,
     }));
+    return pageResult(items, total, page, limit);
   }
 
   /** Approving writes the re-entered time into the main attendance table. */

@@ -20,6 +20,7 @@ import { Role, type RoleCode } from '../master-data/role.entity';
 import { ApplyLeaveDto, DecideLeaveDto, UpdateLeavePolicyDto } from './dto/leave.dto';
 import { canDecide, MANAGER_ROLES, routeStatus, SUPERVISOR_ROLES } from './leave.rules';
 import { isIsoDate, isSameOrAfter } from '../common/date-range';
+import { normalizePaging, pageResult } from '../common/pagination';
 
 const DAY_MS = 86_400_000;
 
@@ -255,7 +256,13 @@ export class LeaveService implements OnModuleInit {
   }
 
   async list(
-    params: { employee_id?: string; status?: string; mine?: boolean },
+    params: {
+      employee_id?: string;
+      status?: string;
+      mine?: boolean;
+      page?: number | string;
+      limit?: number | string;
+    },
     actor: LeaveActor,
   ) {
     const canSeeAll = actor.role ? SUPERVISOR_ROLES.includes(actor.role) : false;
@@ -269,8 +276,14 @@ export class LeaveService implements OnModuleInit {
       where.employee_id = params.employee_id;
     }
 
-    const rows = await this.repo.find({ where, order: { created_at: 'DESC' } });
-    return rows.map((r) => this.enrich(r));
+    const { skip, take } = normalizePaging(params.page, params.limit);
+    const [rows, total] = await this.repo.findAndCount({
+      where,
+      order: { created_at: 'DESC' },
+      skip,
+      take,
+    });
+    return pageResult(rows.map((r) => this.enrich(r)), total, params.page, params.limit);
   }
 
   async apply(dto: ApplyLeaveDto, actor: LeaveActor) {
