@@ -29,7 +29,15 @@ export class AdjustmentsService {
     };
   }
 
-  async findAll(q: { product_id?: string; type?: string; search?: string } = {}) {
+  async findAll(
+    q: {
+      product_id?: string;
+      type?: string;
+      search?: string;
+      page?: string | number;
+      limit?: string | number;
+    } = {},
+  ) {
     const qb = this.repo
       .createQueryBuilder('a')
       .leftJoinAndSelect('a.product', 'product')
