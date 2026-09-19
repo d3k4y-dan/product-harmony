@@ -310,9 +310,11 @@ export class InventoryService {
   }
 
   /** Supplier-centric view: what each vendor supplied, its value and current issues. */
-  async vendorBreakdown(q: { search?: string } = {}) {
-    const overview = await this.overview();
-    const byProduct = new Map(overview.items.map((r) => [r.product_id, r]));
+  async vendorBreakdown(
+    q: { search?: string; page?: string | number; limit?: string | number } = {},
+  ) {
+    const rows = await this.overviewRows();
+    const byProduct = new Map(rows.map((r) => [r.product_id, r]));
 
     const stocks = await this.stockRepo.find({
       where: { deleted_at: IsNull() },
