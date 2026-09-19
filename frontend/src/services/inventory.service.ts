@@ -1,4 +1,5 @@
 import { api } from './api';
+import type { Paginated } from '../types/product';
 import type {
   InventoryAlerts,
   InventoryMovements,
@@ -10,7 +11,7 @@ import type {
 
 /** Inventory levels are read-only — only adjustments can be written. */
 export const inventoryService = {
-  async overview(params: { search?: string; status?: string } = {}) {
+  async overview(params: { search?: string; status?: string; page?: number; limit?: number } = {}) {
     const { data } = await api.get<InventoryOverview>('/inventory', { params });
     return data;
   },
@@ -18,16 +19,24 @@ export const inventoryService = {
     const { data } = await api.get<InventoryMovements>(`/inventory/${productId}/movements`);
     return data;
   },
-  async vendors(params: { search?: string } = {}) {
+  async vendors(params: { search?: string; page?: number; limit?: number } = {}) {
     const { data } = await api.get<VendorBreakdown>('/inventory/vendors', { params });
     return data;
   },
-  async alerts(params: { threshold?: number } = {}) {
+  async alerts(params: { threshold?: number; page?: number; limit?: number } = {}) {
     const { data } = await api.get<InventoryAlerts>('/inventory/alerts', { params });
     return data;
   },
-  async adjustments(params: { product_id?: string; type?: string; search?: string } = {}) {
-    const { data } = await api.get<{ items: StockAdjustment[] }>('/inventory/adjustments', {
+  async adjustments(
+    params: {
+      product_id?: string;
+      type?: string;
+      search?: string;
+      page?: number;
+      limit?: number;
+    } = {},
+  ) {
+    const { data } = await api.get<Paginated<StockAdjustment>>('/inventory/adjustments', {
       params,
     });
     return data;

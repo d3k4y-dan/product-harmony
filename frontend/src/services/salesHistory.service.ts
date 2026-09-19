@@ -1,4 +1,5 @@
 import { api } from './api';
+import type { Paginated } from '../types/product';
 
 export interface SalesHistoryEntry {
   id: string;
@@ -11,8 +12,10 @@ export interface SalesHistoryEntry {
 }
 
 export const salesHistoryService = {
-  async list(orderId: string) {
-    const { data } = await api.get<SalesHistoryEntry[]>(`/sales/${orderId}/history`);
+  async list(orderId: string, params: { page?: number; limit?: number } = {}) {
+    const { data } = await api.get<Paginated<SalesHistoryEntry>>(`/sales/${orderId}/history`, {
+      params,
+    });
     return data;
   },
 };
