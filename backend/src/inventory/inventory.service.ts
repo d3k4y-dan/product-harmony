@@ -422,27 +422,38 @@ export class InventoryService {
       );
 
     vendors.sort((a, b) => Number(b.received_qty) - Number(a.received_qty));
-    return { items: vendors };
+    const pagedVendors = paginateArray(vendors, q.page, q.limit);
+    return {
+      items: pagedVendors.items,
+      total: pagedVendors.total,
+      page: pagedVendors.page,
+      limit: pagedVendors.limit,
+    };
   }
 
   /** Products at or below the low-stock threshold, worst first. */
-  async alerts(threshold?: number) {
-    const limit = threshold && threshold > 0 ? threshold : LOW_STOCK_THRESHOLD;
-    const overview = await this.overview();
-    const items = overview.items
-      .filter((r) => Number(r.available_qty) <= limit)
+  async alerts(threshold?: number, page?: string | number, limit?: string | number) {
+    const cutoff = threshold && threshold > 0 ? threshold : LOW_STOCK_THRESHOLD;
+    const rows = await this.overviewRows();
+    const items = rows
+      .filter((r) => Number(r.available_qty) <= cutoff)
       .map((r) => ({
         ...r,
         severity: (Number(r.available_qty) <= 0 ? 'critical' : 'warning') as
           | 'critical'
           | 'warning',
-        suggested_reorder_qty: Math.max(limit * 2 - Number(r.available_qty), 0).toFixed(3),
+        suggested_reorder_qty: Math.max(cutoff * 2 - Number(r.available_qty), 0).toFixed(3),
       }))
       .sort((a, b) => Number(a.available_qty) - Number(b.available_qty));
 
+    const paged = paginateArray(items, page, limit);
+
     return {
-      items,
-      threshold: limit,
+      items: paged.items,
+      total: paged.total,
+      page: paged.page,
+      limit: paged.limit,
+      threshold: cutoff,
       critical: items.filter((i) => i.severity === 'critical').length,
       warning: items.filter((i) => i.severity === 'warning').length,
       incoming_cover: items.filter((i) => Number(i.incoming_qty) > 0).length,
