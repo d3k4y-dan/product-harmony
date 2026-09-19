@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { stockService } from "../services/stock.service";
 import { documentPrintUrl } from "../services/stockDocuments.service";
+import { Pagination } from "../components/Pagination";
 import { DocumentPreviewModal } from "../components/DocumentPreviewModal";
 import { productsService } from "../services/products.service";
 import { vendorsService } from "../services/vendors.service";
@@ -27,6 +28,9 @@ export function StockPage() {
   const canCreate = CREATE_ROLES.includes(roleCode);
   const canDelete = DELETE_ROLES.includes(roleCode);
   const [items, setItems] = useState<Stock[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const limit = 20;
   const [summary, setSummary] = useState<StockCurrencyTotal[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
@@ -82,9 +86,11 @@ export function StockPage() {
         status: statusFilter || undefined,
         product_id: productFilter || undefined,
         search: search || undefined,
-        limit: 100,
+        page,
+        limit,
       });
       setItems(res.items);
+      setTotal(res.total);
       setSummary(res.summary ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load stock");
@@ -107,9 +113,14 @@ export function StockPage() {
   }, [searchInput]);
 
   useEffect(() => {
-    refresh();
+    setPage(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter, productFilter, search]);
+
+  useEffect(() => {
+    refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusFilter, productFilter, search, page]);
 
   return (
     <div className="space-y-6">
@@ -117,7 +128,7 @@ export function StockPage() {
         <div>
           <h1 className="text-3xl text-ink">Stock</h1>
           <p className="text-sm text-brown-500 mt-1">
-            {items.length} stock {items.length === 1 ? "order" : "orders"} · status is driven by
+            {total} stock {total === 1 ? "order" : "orders"} · status is driven by
             document generation
           </p>
         </div>
@@ -325,6 +336,9 @@ export function StockPage() {
               </tfoot>
             )}
           </table>
+        </div>
+        <div className="px-4 pb-4">
+          <Pagination page={page} limit={limit} total={total} onPage={setPage} noun="order" />
         </div>
       </div>
 
