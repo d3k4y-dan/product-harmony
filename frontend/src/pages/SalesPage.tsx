@@ -207,7 +207,11 @@ export function SalesPage() {
             placeholder="Order no, invoice no, customer…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && load()}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              if (page === 1) void load();
+              else setPage(1);
+            }}
           />
         </div>
         <div>
