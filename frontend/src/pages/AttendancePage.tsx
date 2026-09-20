@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { attendanceService, employeesService } from '../services/hr.service';
 import { Combobox } from '../components/Combobox';
+import { Pagination } from '../components/Pagination';
 import { usePermissions } from '../hooks/usePermissions';
 import { toast } from '../lib/toast';
 import { notifyApiError, type ApiError } from '../services/api';
