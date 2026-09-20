@@ -23,6 +23,9 @@ export function AttendancePage() {
 
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [rows, setRows] = useState<AttendanceRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const limit = 20;
   const [summary, setSummary] = useState<AttendanceSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -49,8 +52,11 @@ export function AttendancePage() {
         employee_id: filterEmployee || undefined,
         from,
         to,
+        page,
+        limit,
       });
       setRows(data.items);
+      setTotal(data.total);
       setSummary(data.summary);
     } catch (e) {
       setLoadError((e as ApiError).userMessage ?? 'Failed to load attendance');
@@ -66,7 +72,7 @@ export function AttendancePage() {
     }
     void (async () => {
       try {
-        setEmployees(await employeesService.list());
+        setEmployees((await employeesService.list({ limit: 100 })).items);
       } catch (e) {
         notifyApiError(e, 'Could not load employees');
       }
@@ -74,6 +80,12 @@ export function AttendancePage() {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canManageUsers]);
+
+  useEffect(() => {
+    if (!canManageUsers) return;
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
 
   if (!canManageUsers) {
     return (
@@ -362,6 +374,9 @@ export function AttendancePage() {
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="px-4 pb-4">
+            <Pagination page={page} limit={limit} total={total} onPage={setPage} noun="record" />
           </div>
         </div>
       )}

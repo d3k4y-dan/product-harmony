@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Pagination } from '../components/Pagination';
 import { employeesService, payrollService } from '../services/hr.service';
 import { Combobox } from '../components/Combobox';
 import { Modal } from '../components/Dialog';
@@ -32,6 +33,9 @@ export function PayrollPage() {
 
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [rows, setRows] = useState<Payslip[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const limit = 20;
   const [summary, setSummary] = useState<PayrollSummaryRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -65,8 +69,11 @@ export function PayrollPage() {
         period: filterPeriod || undefined,
         employee_id: filterEmployee || undefined,
         status: filterStatus || undefined,
+        page,
+        limit,
       });
       setRows(data.items);
+      setTotal(data.total);
       setSummary(data.summary);
     } catch (e) {
       setLoadError((e as ApiError).userMessage ?? 'Failed to load payslips');
@@ -82,7 +89,7 @@ export function PayrollPage() {
     }
     void (async () => {
       try {
-        setEmployees(await employeesService.list({ status: 'active' }));
+        setEmployees((await employeesService.list({ status: 'active', limit: 100 })).items);
       } catch (e) {
         notifyApiError(e, 'Could not load employees');
       }
@@ -90,6 +97,12 @@ export function PayrollPage() {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canManageUsers]);
+
+  useEffect(() => {
+    if (!canManageUsers) return;
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
 
   if (!canManageUsers) {
     return (
@@ -441,6 +454,9 @@ export function PayrollPage() {
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="px-4 pb-4">
+            <Pagination page={page} limit={limit} total={total} onPage={setPage} noun="payslip" />
           </div>
         </div>
       )}
