@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Pagination } from "../components/Pagination";
 import { useConfirm } from "../components/Dialog";
 import { inventoryService } from "../services/inventory.service";
 import { usePermissions } from "../hooks/usePermissions";
@@ -52,6 +53,9 @@ export function InventoryPage() {
   const [vendors, setVendors] = useState<VendorBreakdown | null>(null);
   const [alerts, setAlerts] = useState<InventoryAlerts | null>(null);
   const [adjustments, setAdjustments] = useState<StockAdjustment[] | null>(null);
+  const [adjustmentsTotal, setAdjustmentsTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const limit = 20;
   const [adjType, setAdjType] = useState("all");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,23 +71,37 @@ export function InventoryPage() {
     setError(null);
     try {
       if (tab === "overview") {
-        setData(await inventoryService.overview({ search: search || undefined, status }));
+        setData(
+          await inventoryService.overview({
+            search: search || undefined,
+            status,
+            page,
+            limit,
+          }),
+        );
       } else if (tab === "vendors") {
-        setVendors(await inventoryService.vendors({ search: search || undefined }));
+        setVendors(await inventoryService.vendors({ search: search || undefined, page, limit }));
       } else if (tab === "alerts") {
-        setAlerts(await inventoryService.alerts());
+        setAlerts(await inventoryService.alerts({ page, limit }));
       } else {
         const res = await inventoryService.adjustments({
           search: search || undefined,
           type: adjType,
+          page,
+          limit,
         });
         setAdjustments(res.items);
+        setAdjustmentsTotal(res.total);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load inventory");
     } finally {
       setLoading(false);
     }
+  }, [search, status, tab, adjType, page]);
+
+  useEffect(() => {
+    setPage(1);
   }, [search, status, tab, adjType]);
 
   useEffect(() => {
@@ -367,6 +385,9 @@ export function InventoryPage() {
               ))}
             </tbody>
           </table>
+          <div className="px-4 pb-4">
+            <Pagination page={page} limit={limit} total={data?.total ?? 0} onPage={setPage} noun="product" />
+          </div>
         </div>
       )}
 
@@ -444,6 +465,9 @@ export function InventoryPage() {
               ))}
             </tbody>
           </table>
+          <div className="px-4 pb-4">
+            <Pagination page={page} limit={limit} total={vendors?.total ?? 0} onPage={setPage} noun="vendor" />
+          </div>
         </div>
       )}
 
@@ -508,6 +532,9 @@ export function InventoryPage() {
               ))}
             </tbody>
           </table>
+          <div className="px-4 pb-4">
+            <Pagination page={page} limit={limit} total={alerts?.total ?? 0} onPage={setPage} noun="alert" />
+          </div>
         </div>
       )}
 
@@ -578,6 +605,9 @@ export function InventoryPage() {
               ))}
             </tbody>
           </table>
+          <div className="px-4 pb-4">
+            <Pagination page={page} limit={limit} total={adjustmentsTotal} onPage={setPage} noun="adjustment" />
+          </div>
         </div>
       )}
 

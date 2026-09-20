@@ -42,6 +42,9 @@ export interface InventorySummary {
 
 export interface InventoryOverview {
   items: InventoryRow[];
+  total: number;
+  page: number;
+  limit: number;
   summary: InventorySummary;
   low_stock_threshold: number;
 }
@@ -97,6 +100,9 @@ export interface VendorInventoryRow {
 
 export interface VendorBreakdown {
   items: VendorInventoryRow[];
+  total: number;
+  page: number;
+  limit: number;
 }
 
 /* ---------------- low stock alerts ---------------- */
@@ -108,6 +114,9 @@ export interface InventoryAlertRow extends InventoryRow {
 
 export interface InventoryAlerts {
   items: InventoryAlertRow[];
+  total: number;
+  page: number;
+  limit: number;
   threshold: number;
   critical: number;
   warning: number;
