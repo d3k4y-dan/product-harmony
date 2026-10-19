@@ -29,6 +29,11 @@ async function bootstrap() {
     cors: corsOrigins.length ? { origin: corsOrigins, credentials: true } : true,
   });
 
+  // Trust only explicitly supplied proxy addresses/CIDRs; never trust arbitrary
+  // forwarded headers or a hop count that can be bypassed by a shorter route.
+  const trustedProxies = (process.env.TRUST_PROXY ?? '').split(',').map((value) => value.trim()).filter(Boolean);
+  if (trustedProxies.length) app.getHttpAdapter().getInstance().set('trust proxy', trustedProxies);
+
   const apiPrefix = (process.env.API_PREFIX ?? 'api/v1').replace(/^\/|\/$/g, '');
   app.setGlobalPrefix(apiPrefix);
   app.useGlobalPipes(
