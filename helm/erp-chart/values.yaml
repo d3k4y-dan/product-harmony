@@ -84,6 +84,14 @@ config:
   REDIS_HOST: "redis"
   REDIS_PORT: "6379"
   QUEUE_PREFIX: "erp"
+  REDIS_DB: "0"
+  AUTH_RATE_LIMIT_REDIS_ENABLED: "true"
+  AUTH_RATE_LIMIT_WINDOW_SECONDS: "60"
+  AUTH_RATE_LIMIT_MAX_ATTEMPTS: "5"
+  AUTH_RATE_LIMIT_IP_MAX_ATTEMPTS: "30"
+  AUTH_RATE_LIMIT_MAX_LOCAL_KEYS: "10000"
+  AUTH_RATE_LIMIT_PREFIX: "erp:auth:{login}"
+  TRUST_PROXY: ""
 
 # Sensitive environment (rendered into a Secret). Override with --set or a
 # SealedSecret / External Secret in production.
