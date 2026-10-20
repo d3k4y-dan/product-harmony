@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
+import { getRedis } from '../common/redis';
 
 export const CSRF_COOKIE = 'pm_csrf';
 export const CSRF_HEADER = 'x-csrf-token';
@@ -62,18 +63,54 @@ export function csrfMiddleware(req: Request, res: Response, next: NextFunction) 
 
 /**
  * Revoked session ids (rotated or signed out). Entries expire with the token
- * they belong to. In-memory per instance; back with Redis for multi-replica setups.
+ * they belong to. Backed by Redis when it is reachable so every backend
+ * replica shares the list and it survives restarts; falls back to an
+ * in-memory map otherwise.
  */
 class RevocationStore {
   private map = new Map<string, number>();
+  private readonly prefix = 'revoked:';
+
   revoke(jti: string | undefined, expSec?: number) {
     if (!jti) return;
-    this.map.set(jti, (expSec ? expSec * 1000 : Date.now() + SESSION_MS));
+    const expMs = expSec ? expSec * 1000 : Date.now() + SESSION_MS;
+    this.map.set(jti, expMs);
     this.sweep();
+    const redis = getRedis();
+    if (redis) {
+      const ttlSec = Math.max(1, Math.ceil((expMs - Date.now()) / 1000));
+      redis.set(this.prefix + jti, '1', 'EX', ttlSec).catch(() => undefined);
+    }
   }
+
   isRevoked(jti: string | undefined) {
-    return !!jti && this.map.has(jti);
+    if (!jti) return false;
+    if (this.map.has(jti)) return true;
+    const redis = getRedis();
+    if (redis) {
+      redis
+        .exists(this.prefix + jti)
+        .then((n) => {
+          if (n > 0) this.map.set(jti, Date.now() + SESSION_MS);
+        })
+        .catch(() => undefined);
+    }
+    return false;
   }
+
+  /** Async check that consults Redis directly — use where await is possible. */
+  async isRevokedAsync(jti: string | undefined): Promise<boolean> {
+    if (!jti) return false;
+    if (this.map.has(jti)) return true;
+    const redis = getRedis();
+    if (!redis) return false;
+    try {
+      return (await redis.exists(this.prefix + jti)) > 0;
+    } catch {
+      return false;
+    }
+  }
+
   private sweep() {
     const now = Date.now();
     for (const [k, exp] of this.map) if (exp < now) this.map.delete(k);

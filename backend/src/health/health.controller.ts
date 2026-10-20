@@ -2,6 +2,7 @@ import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { redisHealthy } from '../common/redis';
 
 /**
  * Liveness / readiness probes for Docker and Kubernetes.
@@ -33,13 +34,18 @@ export class HealthController {
         message: (err as Error).message,
       });
     }
-    return {
+    const result: Record<string, unknown> = {
       status: 'ok',
       database: 'up',
       latency_ms: Date.now() - started,
       uptime: process.uptime(),
       timestamp: new Date().toISOString(),
     };
+    // Redis is optional — report its state without failing readiness.
+    if (process.env.QUEUE_ENABLED === 'true' || process.env.REDIS_HOST) {
+      result.redis = (await redisHealthy()) ? 'up' : 'down';
+    }
+    return result;
   }
 
   @Get('ready')

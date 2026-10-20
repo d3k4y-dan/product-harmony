@@ -42,7 +42,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
   async validate(payload: JwtPayload) {
     // Rotated or signed-out sessions are dead even if the JWT has not expired.
-    if (revokedSessions.isRevoked(payload.jti)) throw new UnauthorizedException('Session has ended');
+    if (await revokedSessions.isRevokedAsync(payload.jti)) throw new UnauthorizedException('Session has ended');
     return {
       id: decodeId(payload.sub),
       email: payload.email,

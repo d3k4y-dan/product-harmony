@@ -23,6 +23,10 @@ export class QueueModule {
         port: Number(process.env.REDIS_PORT ?? 6379),
         password: process.env.REDIS_PASSWORD || undefined,
         db: Number(process.env.REDIS_DB ?? 0),
+        // BullMQ requires maxRetriesPerRequest: null; bounded retries keep a
+        // down Redis from hanging the app while it reconnects in the background.
+        maxRetriesPerRequest: null,
+        retryStrategy: (times: number) => Math.min(times * 1000, 15000),
       },
       prefix: process.env.QUEUE_PREFIX ?? 'erp',
     });

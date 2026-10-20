@@ -7,6 +7,9 @@ import { Uom } from './uom.entity';
 import { Currency } from './currency.entity';
 import { Role } from './role.entity';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { cached } from '../common/cache';
+
+const MASTER_TTL_SEC = 5 * 60; // master data changes rarely — cache for 5 minutes
 
 @ApiTags('master-data')
 @ApiCookieAuth()
@@ -22,21 +25,25 @@ export class MasterDataController {
 
   @Get('departments')
   departments() {
-    return this.deptRepo.find({ order: { name: 'ASC' } });
+    return cached('master:departments', MASTER_TTL_SEC, () =>
+      this.deptRepo.find({ order: { name: 'ASC' } }),
+    );
   }
 
   @Get('uoms')
   uoms() {
-    return this.uomRepo.find({ order: { name: 'ASC' } });
+    return cached('master:uoms', MASTER_TTL_SEC, () => this.uomRepo.find({ order: { name: 'ASC' } }));
   }
 
   @Get('currencies')
   currencies() {
-    return this.curRepo.find({ order: { code: 'ASC' } });
+    return cached('master:currencies', MASTER_TTL_SEC, () =>
+      this.curRepo.find({ order: { code: 'ASC' } }),
+    );
   }
 
   @Get('roles')
   roles() {
-    return this.roleRepo.find({ order: { name: 'ASC' } });
+    return cached('master:roles', MASTER_TTL_SEC, () => this.roleRepo.find({ order: { name: 'ASC' } }));
   }
 }
