@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useAutoRefresh, isBackgroundRefresh } from '../hooks/useAutoRefresh';
+import { RefreshButton } from '../components/RefreshButton';
 import { resignationService } from '../services/resignation.service';
+import { Pagination } from '../components/Pagination';
 import { toast } from '../lib/toast';
 import { notifyApiError, type ApiError } from '../services/api';
 import {
@@ -33,6 +36,9 @@ const emptyForm = (): CreateResignationPayload => ({
 /** My workspace → Resignation. File and track your own resignation only. */
 export function ResignationsPage() {
   const [mine, setMine] = useState<ResignationRow[]>([]);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -43,10 +49,13 @@ export function ResignationsPage() {
   const [eligibility, setEligibility] = useState<ResignationEligibility | null>(null);
 
   const load = async () => {
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setLoadError(null);
     try {
-      setMine(await resignationService.list({ mine: true }));
+      const res = await resignationService.list({ mine: true, page });
+      setMine(res.items);
+      setTotal(res.total);
+      setLimit(res.limit);
     } catch (e) {
       setLoadError((e as ApiError).userMessage ?? 'Could not load resignations');
     } finally {
@@ -54,10 +63,7 @@ export function ResignationsPage() {
     }
   };
 
-  useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const { refresh, refreshing } = useAutoRefresh(load, [page]);
 
   // Contract window: resignation only opens in the last 3 months and can never
   // take effect before the contract expires.
@@ -155,12 +161,15 @@ export function ResignationsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-serif text-2xl text-ink">Resignation</h1>
-        <p className="text-sm text-brown-500">
-          Sign-off runs supervisor → manager → admin. The end-of-service benefit is 50% of the
-          basic salary for every completed year since joining.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-serif text-2xl text-ink">Resignation</h1>
+          <p className="text-sm text-brown-500">
+            Sign-off runs supervisor → manager → admin. The end-of-service benefit is 50% of the
+            basic salary for every completed year since joining.
+          </p>
+        </div>
+        <RefreshButton onClick={refresh} busy={refreshing} />
       </div>
 
       {loadError && <div className="card border-red-200 p-4 text-sm text-red-600">{loadError}</div>}
@@ -384,6 +393,15 @@ export function ResignationsPage() {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        page={page}
+        limit={limit}
+        total={total}
+        onPage={setPage}
+        noun="resignation"
+      />
+
 
       {hasOpen && (
         <p className="text-xs text-brown-500">

@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { backupService } from '../services/backup.service';
 import { usePermissions } from '../hooks/usePermissions';
 import { useConfirm } from '../components/Dialog';
 import { notifyApiError } from '../services/api';
 import { toast } from '../lib/toast';
 import type { BackupStatusInfo, DbBackup } from '../types/backup';
+import { Pagination } from '../components/Pagination';
+import { useAutoRefresh, isBackgroundRefresh } from '../hooks/useAutoRefresh';
+import { RefreshButton } from '../components/RefreshButton';
 
 const bytes = (n: number | string) => {
   const v = Number(n);
@@ -35,15 +38,23 @@ export function BackupPage() {
 
   const [status, setStatus] = useState<BackupStatusInfo | null>(null);
   const [rows, setRows] = useState<DbBackup[]>([]);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = async () => {
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     try {
-      const [s, list] = await Promise.all([backupService.status(), backupService.list()]);
+      const [s, list] = await Promise.all([
+        backupService.status(),
+        backupService.list({ page }),
+      ]);
       setStatus(s);
-      setRows(list);
+      setRows(list.items);
+      setTotal(list.total);
+      setLimit(list.limit);
     } catch (e) {
       notifyApiError(e, 'Failed to load backups');
     } finally {
@@ -51,10 +62,14 @@ export function BackupPage() {
     }
   };
 
-  useEffect(() => {
-    if (canManageUsers) void load();
-    else setLoading(false);
-  }, [canManageUsers]);
+  const { refresh, refreshing } = useAutoRefresh(
+    () => {
+      if (canManageUsers) return load();
+      setLoading(false);
+      return undefined;
+    },
+    [canManageUsers, page],
+  );
 
   if (!canManageUsers)
     return (
@@ -165,6 +180,7 @@ export function BackupPage() {
           </p>
         </div>
         <div className="flex gap-2">
+          <RefreshButton onClick={refresh} busy={refreshing} />
           <button
             onClick={purge}
             disabled={busy !== null}
@@ -284,6 +300,9 @@ export function BackupPage() {
             ))}
           </tbody>
         </table>
+        <div className="px-4 pb-3">
+          <Pagination page={page} limit={limit} total={total} onPage={setPage} noun="backup" />
+        </div>
       </div>
     </div>
   );

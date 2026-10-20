@@ -10,7 +10,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -26,7 +26,7 @@ interface AuthedRequest {
 }
 
 @ApiTags('attendance')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('admin', 'manager')
 @Controller('attendance')
@@ -86,12 +86,16 @@ export class AttendanceController {
     @Query('to') to?: string,
     @Query('employee_id') employeeId?: string,
     @Query('department_id') departmentId?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
     return this.service.report({
       from,
       to,
       employee_id: employeeId,
       department_id: departmentId,
+      page,
+      limit,
     });
   }
 

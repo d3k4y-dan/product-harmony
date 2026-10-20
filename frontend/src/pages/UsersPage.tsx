@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useAutoRefresh, isBackgroundRefresh } from '../hooks/useAutoRefresh';
+import { RefreshButton } from '../components/RefreshButton';
 import { Link } from 'react-router-dom';
 import { usersService } from '../services/users.service';
 import type { UserRow } from '../types/product';
@@ -15,7 +17,7 @@ export function UsersPage() {
   const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setError(null);
     try {
       const res = await usersService.list({ page, limit });
@@ -29,10 +31,16 @@ export function UsersPage() {
   };
 
   useEffect(() => {
-    if (canManageUsers) void load();
-    else setLoading(false);
+    if (!canManageUsers) setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canManageUsers, page]);
+  }, [canManageUsers]);
+
+  const { refresh, refreshing } = useAutoRefresh(
+    async () => {
+      if (canManageUsers) await load();
+    },
+    [canManageUsers, page],
+  );
 
   if (!canManageUsers) {
     return (
@@ -49,7 +57,10 @@ export function UsersPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-serif text-2xl text-ink">Users &amp; roles</h1>
-        <span className="text-sm text-brown-500">{total} accounts</span>
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-brown-500">{total} accounts</span>
+          <RefreshButton onClick={refresh} busy={refreshing} />
+        </div>
       </div>
 
       <div

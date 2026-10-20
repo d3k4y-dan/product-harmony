@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { salesService } from "../services/sales.service";
 import { notifyApiError } from "../services/api";
 import { Pagination } from "../components/Pagination";
@@ -7,6 +7,8 @@ import { SalesPaymentModal } from "../components/SalesPaymentModal";
 import { ConfirmDialog, PromptDialog } from "../components/Dialog";
 import { DocumentPreviewModal } from "../components/DocumentPreviewModal";
 import { usePermissions } from "../hooks/usePermissions";
+import { useAutoRefresh, isBackgroundRefresh } from "../hooks/useAutoRefresh";
+import { RefreshButton } from "../components/RefreshButton";
 import { formatMoney } from "../types/stock";
 import { toast } from "../lib/toast";
 import {
@@ -114,7 +116,7 @@ export function SalesPage() {
   };
 
   const load = async () => {
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setError(null);
     try {
       const data = await salesService.list({
@@ -132,10 +134,7 @@ export function SalesPage() {
     }
   };
 
-  useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, page]);
+  const { refresh, refreshing } = useAutoRefresh(load, [status, page]);
 
   const advance = async (o: SalesOrder, next: SalesOrderStatus, reason?: string) => {
     try {
@@ -192,11 +191,14 @@ export function SalesPage() {
             {flagged > 0 && <span className="text-red-600"> · {flagged} high priority</span>}
           </p>
         </div>
-        {canWriteSales && (
-          <button className="btn-gold" onClick={() => setCreating(true)}>
-            + New sales order
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          <RefreshButton onClick={refresh} busy={refreshing} />
+          {canWriteSales && (
+            <button className="btn-gold" onClick={() => setCreating(true)}>
+              + New sales order
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="card flex flex-wrap items-end gap-3 p-4">

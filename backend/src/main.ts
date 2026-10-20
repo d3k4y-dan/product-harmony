@@ -4,8 +4,13 @@ import { ValidationPipe, ClassSerializerInterceptor } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
+import { IdCloakInterceptor } from './common/interceptors/id-cloak.interceptor';
+import { UncloakPipe } from './common/pipes/uncloak.pipe';
+import { idDecloakMiddleware } from './common/middleware/id-decloak.middleware';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { repairOrphanForeignKeys } from './database/pre-sync-repair';
+import { buildCorsOptions } from './common/cors';
+import { csrfMiddleware } from './auth/session';
 
 async function bootstrap() {
   // Legacy rows may still point at deleted/free-text vendors, currencies, etc.
@@ -18,20 +23,16 @@ async function bootstrap() {
     console.error('[db-repair] skipped:', (err as Error).message);
   }
 
-  // Allowed browser origins come from the environment (comma separated).
-  // Empty / unset keeps the permissive default used in local development.
-  const corsOrigins = (process.env.CORS_ORIGIN ?? '')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
-
-  const app = await NestFactory.create(AppModule, {
-    cors: corsOrigins.length ? { origin: corsOrigins, credentials: true } : true,
-  });
+  const app = await NestFactory.create(AppModule, { cors: buildCorsOptions() });
 
   const apiPrefix = (process.env.API_PREFIX ?? 'api/v1').replace(/^\/|\/$/g, '');
   app.setGlobalPrefix(apiPrefix);
+  // Public refs -> real UUIDs, before routing and validation see them.
+  app.use(idDecloakMiddleware);
+  // CSRF double-submit check for every state-changing request.
+  app.use(csrfMiddleware);
   app.useGlobalPipes(
+    new UncloakPipe(),
     new ValidationPipe({
       whitelist: true,
       transform: true,
@@ -42,6 +43,8 @@ async function bootstrap() {
   );
   app.useGlobalInterceptors(
     new ClassSerializerInterceptor(app.get(Reflector)),
+    // Runs on the way out before the envelope: no UUID ever reaches a browser.
+    new IdCloakInterceptor(),
     new ResponseInterceptor(),
   );
   app.useGlobalFilters(new HttpExceptionFilter());
@@ -57,7 +60,7 @@ async function bootstrap() {
     .setDescription('CRUD + search API for Products with JWT auth')
     .setVersion('1.0')
     .addServer(publicUrl)
-    .addBearerAuth()
+    .addCookieAuth('pm_session')
     .addTag('auth')
     .addTag('products')
     .build();

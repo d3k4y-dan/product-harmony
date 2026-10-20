@@ -3,6 +3,7 @@ import { useProducts } from '../hooks/useProducts';
 import { ProductTable } from '../components/ProductTable';
 import { ProductModal } from '../components/ProductModal';
 import { usePermissions } from '../hooks/usePermissions';
+import { RefreshButton } from '../components/RefreshButton';
 import type { Product } from '../types/product';
 
 export function ProductsPage() {
@@ -18,6 +19,8 @@ export function ProductsPage() {
     create,
     update,
     remove,
+    refresh,
+    refreshing,
   } = useProducts();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -44,11 +47,14 @@ export function ProductsPage() {
             {total} {total === 1 ? 'item' : 'items'} in your catalog
           </p>
         </div>
-        {canWriteProducts && (
-          <button className="btn-gold" onClick={openCreate}>
-            + New product
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          <RefreshButton onClick={refresh} busy={refreshing} />
+          {canWriteProducts && (
+            <button className="btn-gold" onClick={openCreate}>
+              + New product
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="card p-4">

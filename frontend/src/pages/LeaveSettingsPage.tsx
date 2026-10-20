@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useAutoRefresh, isBackgroundRefresh } from '../hooks/useAutoRefresh';
+import { RefreshButton } from '../components/RefreshButton';
 import { leaveService } from '../services/leave.service';
 import { masterDataService } from '../services/masterData.service';
 import type { LeavePolicy, LeavePolicyUsage, LeaveType } from '../types/leave';
@@ -34,7 +36,7 @@ export function LeaveSettingsPage() {
   } | null>(null);
 
   const load = async () => {
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     try {
       const [p, u, r] = await Promise.all([
         leaveService.policies(),
@@ -58,9 +60,7 @@ export function LeaveSettingsPage() {
     }
   };
 
-  useEffect(() => {
-    void load();
-  }, []);
+  const { refresh, refreshing } = useAutoRefresh(load, []);
 
   const usageFor = useMemo(() => {
     const m = new Map<string, LeavePolicyUsage>();
@@ -127,11 +127,14 @@ export function LeaveSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-serif text-2xl text-ink">Leave settings</h1>
-        <p className="text-sm text-brown-500">
-          Entitlements apply to every employee holding the role. Balances stay individual.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-serif text-2xl text-ink">Leave settings</h1>
+          <p className="text-sm text-brown-500">
+            Entitlements apply to every employee holding the role. Balances stay individual.
+          </p>
+        </div>
+        <RefreshButton onClick={refresh} busy={refreshing} />
       </div>
 
       {loading ? (

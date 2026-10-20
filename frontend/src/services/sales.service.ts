@@ -1,4 +1,4 @@
-import { api, getToken } from './api';
+import { api } from './api';
 import type { Paginated } from '../types/product';
 import type {
   SalesDocument,
@@ -81,7 +81,7 @@ export const salesService = {
    */
   async documentHtml(id: string, docId: string) {
     const res = await fetch(`${api.defaults.baseURL}/sales/${id}/documents/${docId}/print`, {
-      headers: { Authorization: `Bearer ${getToken() ?? ''}` },
+      credentials: 'include',
     });
     if (!res.ok) throw new Error('Could not open that document');
     return res.text();

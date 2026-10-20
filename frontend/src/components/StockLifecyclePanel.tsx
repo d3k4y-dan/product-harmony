@@ -178,7 +178,7 @@ export function StockLifecyclePanel({ stock, onClose, onChanged }: Props) {
           <div>
             <h3 className="text-xl text-ink">Stock lifecycle</h3>
             <p className="text-xs text-brown-500 mt-1">
-              {current.product_code ?? current.product_id.slice(0, 8)}
+              {current.product_code ?? '—'}
               {current.batch_no ? ` · batch ${current.batch_no}` : ''} ·{' '}
               <span className="text-ink">
                 Total buying value {formatMoney(totalBuyingValue, buyCur)}

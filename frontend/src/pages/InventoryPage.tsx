@@ -3,6 +3,8 @@ import { Pagination } from "../components/Pagination";
 import { useConfirm } from "../components/Dialog";
 import { inventoryService } from "../services/inventory.service";
 import { usePermissions } from "../hooks/usePermissions";
+import { useAutoRefresh, isBackgroundRefresh } from "../hooks/useAutoRefresh";
+import { RefreshButton } from "../components/RefreshButton";
 import { StockAdjustmentModal } from "../components/StockAdjustmentModal";
 import { toast } from "../lib/toast";
 import type {
@@ -67,7 +69,7 @@ export function InventoryPage() {
   const [adjustOpen, setAdjustOpen] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setError(null);
     try {
       if (tab === "overview") {
@@ -104,10 +106,7 @@ export function InventoryPage() {
     setPage(1);
   }, [search, status, tab, adjType]);
 
-  useEffect(() => {
-    const t = setTimeout(load, 250);
-    return () => clearTimeout(t);
-  }, [load]);
+  const { refresh, refreshing } = useAutoRefresh(load, [search, status, tab, adjType, page]);
 
   const openDetail = async (row: InventoryRow) => {
     setDetailFor(row);
@@ -160,9 +159,7 @@ export function InventoryPage() {
               Record adjustment
             </button>
           )}
-          <button className="btn-ghost" onClick={load} disabled={loading}>
-            {loading ? "Refreshing…" : "Refresh"}
-          </button>
+          <RefreshButton onClick={refresh} busy={refreshing} />
         </div>
       </div>
 

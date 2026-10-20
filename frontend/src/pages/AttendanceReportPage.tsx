@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useAutoRefresh, isBackgroundRefresh } from '../hooks/useAutoRefresh';
+import { RefreshButton } from '../components/RefreshButton';
 import { attendanceService } from '../services/hr.service';
 import { Combobox } from '../components/Combobox';
 import { DocumentPreviewModal } from '../components/DocumentPreviewModal';
+import { Pagination } from '../components/Pagination';
 import { usePermissions } from '../hooks/usePermissions';
 import type { ApiError } from '../services/api';
 import type {
@@ -41,20 +44,31 @@ export function AttendanceReportPage() {
   const [rows, setRows] = useState<AttendanceReportRow[]>([]);
   const [summary, setSummary] = useState<AttendanceReportSummary | null>(null);
   const [range, setRange] = useState({ from: monthStart(), to: today() });
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
 
-  const load = async (nextFrom = from, nextTo = to, employee = employeeId) => {
-    setLoading(true);
+  const load = async (
+    nextFrom = from,
+    nextTo = to,
+    employee = employeeId,
+    nextPage = page,
+  ) => {
+    setLoading(!isBackgroundRefresh());
     setLoadError(null);
     try {
       const data = await attendanceService.report({
         from: nextFrom,
         to: nextTo,
         employee_id: employee || undefined,
+        page: nextPage,
       });
       setRows(data.items);
+      setTotal(data.total);
+      setLimit(data.limit);
       setSummary(data.summary);
       setRange({ from: data.from, to: data.to });
     } catch (e) {
@@ -64,14 +78,16 @@ export function AttendanceReportPage() {
     }
   };
 
-  useEffect(() => {
-    if (!canViewAttendanceReport) {
-      setLoading(false);
-      return;
-    }
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canViewAttendanceReport]);
+  const { refresh, refreshing } = useAutoRefresh(
+    async () => {
+      if (!canViewAttendanceReport) {
+        setLoading(false);
+        return;
+      }
+      await load();
+    },
+    [canViewAttendanceReport],
+  );
 
   // Employee filter is built from the report itself — no extra directory call.
   const [allEmployees, setAllEmployees] = useState<AttendanceReportRow[]>([]);
@@ -108,10 +124,13 @@ export function AttendanceReportPage() {
     return String(v);
   };
 
-  /** Printable document, using the same voucher styling as other reports. */
-  const buildHtml = () => {
+  /**
+   * Printable document, using the same voucher styling as other reports.
+   * The table on screen is paged, so the export pulls the whole span first.
+   */
+  const buildHtml = (exportRows: AttendanceReportRow[]) => {
     const head = COLUMNS.map((c) => `<th${c.numeric ? ' class="num"' : ''}>${c.label}</th>`).join('');
-    const body = rows
+    const body = exportRows
       .map(
         (r) =>
           `<tr>${COLUMNS.map(
@@ -132,7 +151,7 @@ export function AttendanceReportPage() {
   .totals { margin-top: 16px; font-size: 12px; }
 </style></head><body>
 <h1>Attendance Report</h1>
-<p class="muted">Period ${range.from} to ${range.to} · ${rows.length} employees · generated ${today()}</p>
+<p class="muted">Period ${range.from} to ${range.to} · ${exportRows.length} employees · generated ${today()}</p>
 <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
 <p class="totals">Total days worked: ${summary?.days_worked ?? 0} · Total hours: ${
       summary?.total_hours ?? '0.00'
@@ -142,17 +161,41 @@ export function AttendanceReportPage() {
 </body></html>`;
   };
 
+  /** Fetches the full span page by page (not just the visible page) before printing. */
+  const openPreview = async () => {
+    try {
+      const all: AttendanceReportRow[] = [];
+      for (let p = 1; p <= 50; p += 1) {
+        const data = await attendanceService.report({
+          from: range.from,
+          to: range.to,
+          employee_id: employeeId || undefined,
+          page: p,
+          limit: 100,
+        });
+        all.push(...data.items);
+        if (all.length >= data.total || data.items.length === 0) break;
+      }
+      setPreview(buildHtml(all));
+    } catch {
+      setPreview(buildHtml(rows));
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-serif text-2xl text-ink">Attendance report</h1>
-        <button
-          className="btn-gold"
-          disabled={loading || rows.length === 0}
-          onClick={() => setPreview(buildHtml())}
-        >
-          View / download report
-        </button>
+        <div className="flex items-center gap-2">
+          <RefreshButton onClick={refresh} busy={refreshing} />
+          <button
+            className="btn-gold"
+            disabled={loading || rows.length === 0}
+            onClick={() => void openPreview()}
+          >
+            View / download report
+          </button>
+        </div>
       </div>
 
       <div className="card p-4 grid gap-3 sm:grid-cols-[1fr_160px_160px_auto]">
@@ -181,7 +224,13 @@ export function AttendanceReportPage() {
           min={from || undefined}
           onChange={(e) => setTo(e.target.value)}
         />
-        <button className="btn-ghost" onClick={() => void load()}>
+        <button
+          className="btn-ghost"
+          onClick={() => {
+            setPage(1);
+            void load(from, to, employeeId, 1);
+          }}
+        >
           Generate
         </button>
       </div>
@@ -256,6 +305,18 @@ export function AttendanceReportPage() {
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="px-4 pb-3">
+            <Pagination
+              page={page}
+              limit={limit}
+              total={total}
+              onPage={(p) => {
+                setPage(p);
+                void load(from, to, employeeId, p);
+              }}
+              noun="employee"
+            />
           </div>
         </div>
       )}

@@ -233,6 +233,9 @@ export interface AttendanceReport {
   from: string;
   to: string;
   items: AttendanceReportRow[];
+  total: number;
+  page: number;
+  limit: number;
   summary: AttendanceReportSummary;
 }
 

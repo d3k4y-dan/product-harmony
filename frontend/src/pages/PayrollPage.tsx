@@ -5,6 +5,8 @@ import { Combobox } from '../components/Combobox';
 import { Modal } from '../components/Dialog';
 import { BulkPayrollForm } from '../components/BulkPayrollForm';
 import { usePermissions } from '../hooks/usePermissions';
+import { useAutoRefresh, isBackgroundRefresh } from '../hooks/useAutoRefresh';
+import { RefreshButton } from '../components/RefreshButton';
 import { toast } from '../lib/toast';
 import { notifyApiError, type ApiError } from '../services/api';
 import {
@@ -62,7 +64,7 @@ export function PayrollPage() {
 
 
   const load = async () => {
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setLoadError(null);
     try {
       const data = await payrollService.list({
@@ -98,11 +100,7 @@ export function PayrollPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canManageUsers]);
 
-  useEffect(() => {
-    if (!canManageUsers) return;
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
+  const { refresh, refreshing } = useAutoRefresh(load, [page], { enabled: canManageUsers });
 
   if (!canManageUsers) {
     return (
@@ -215,7 +213,10 @@ export function PayrollPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-serif text-2xl text-ink">Payroll</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-serif text-2xl text-ink">Payroll</h1>
+        <RefreshButton onClick={refresh} busy={refreshing} />
+      </div>
 
       {canEdit && <BulkPayrollForm period={filterPeriod} onDone={load} />}
 

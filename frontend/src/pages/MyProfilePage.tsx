@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useAutoRefresh, isBackgroundRefresh } from "../hooks/useAutoRefresh";
+import { RefreshButton } from "../components/RefreshButton";
 import { employeesService } from "../services/hr.service";
 import { toLocalMobile } from "../lib/validators";
 import type { ApiError } from "../services/api";
@@ -81,7 +83,7 @@ export function MyProfilePage() {
   const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setError(null);
     try {
       setData(await employeesService.myOverview());
@@ -92,9 +94,7 @@ export function MyProfilePage() {
     }
   };
 
-  useEffect(() => {
-    void load();
-  }, []);
+  const { refresh, refreshing } = useAutoRefresh(load, []);
 
   // Photo is optional — a missing one simply falls back to the default avatar.
   useEffect(() => {
@@ -131,6 +131,11 @@ export function MyProfilePage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-serif text-2xl text-ink">My profile</h1>
+        <RefreshButton onClick={refresh} busy={refreshing} />
+      </div>
+
       <header className="card overflow-hidden">
         <div className="flex flex-col gap-5 bg-gradient-to-r from-paper-warm to-paper p-5 sm:flex-row">
           <div className="h-60 shrink-0 aspect-[35/45] overflow-hidden rounded-xl border-2 border-gold-300 bg-paper-warm shadow-card">

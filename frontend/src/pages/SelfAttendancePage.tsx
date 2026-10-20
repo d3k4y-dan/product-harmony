@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { RefreshButton } from '../components/RefreshButton';
 import { Combobox } from '../components/Combobox';
 import { selfAttendanceService } from '../services/hr.service';
 import { toast } from '../lib/toast';
@@ -68,13 +70,16 @@ export function SelfAttendancePage() {
     }
   };
 
-  useEffect(() => {
-    if (!employeeId) {
-      setState(null);
-      return;
-    }
-    void loadState(employeeId, workDate);
-  }, [employeeId, workDate]);
+  const { refresh, refreshing } = useAutoRefresh(
+    async () => {
+      if (!employeeId) {
+        setState(null);
+        return;
+      }
+      await loadState(employeeId, workDate);
+    },
+    [employeeId, workDate],
+  );
 
   const options = directory.map((e) => ({
     value: e.id,
@@ -119,11 +124,14 @@ export function SelfAttendancePage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <div>
-        <h1 className="font-serif text-2xl text-ink">Check in / out</h1>
-        <p className="mt-1 text-sm text-brown-500">
-          Pick your employee ID, confirm the time and record your attendance.
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="font-serif text-2xl text-ink">Check in / out</h1>
+          <p className="mt-1 text-sm text-brown-500">
+            Pick your employee ID, confirm the time and record your attendance.
+          </p>
+        </div>
+        <RefreshButton onClick={refresh} busy={refreshing} />
       </div>
 
       <div className="card p-5 space-y-4">

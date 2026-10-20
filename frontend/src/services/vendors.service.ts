@@ -1,4 +1,4 @@
-import { api, getToken } from './api';
+import { api } from './api';
 import type {
   Vendor,
   VendorDocType,
@@ -63,9 +63,8 @@ export const vendorsService = {
     return data;
   },
   downloadUrl(vendorId: string, docId: string) {
-    const token = getToken();
     const base = api.defaults.baseURL;
-    return { url: `${base}/vendors/${vendorId}/documents/${docId}/download`, token };
+    return { url: `${base}/vendors/${vendorId}/documents/${docId}/download` };
   },
   async removeDoc(vendorId: string, docId: string) {
     const { data } = await api.delete<{ id: string; deleted: boolean }>(

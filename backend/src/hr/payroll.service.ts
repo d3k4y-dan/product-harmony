@@ -173,20 +173,30 @@ export class PayrollService implements OnModuleInit, OnModuleDestroy {
       Number(employee.transport_allowance) +
       Number(employee.other_allowance);
 
-    // The daily rate uses the working days configured for the month, so public
-    // holidays never inflate an employee's deduction.
+    // Salary is pro-rated on attendance: the days actually worked (plus any
+    // leave that falls inside the employee's allowance, which is paid) divided
+    // by the days the employee was supposed to work that month. Public
+    // holidays are excluded from the working days, so they never cost anyone.
     const workingDays = workingDaysOverride ?? (await this.settings.workingDaysFor(dto.period));
-    const dailyRate = gross / Math.max(1, workingDays);
+    const scheduledDays = Math.max(1, workingDays);
 
-    // Only absences and leave beyond the entitlement cost the employee money.
-    const deductibleDays = att.absent_days + leave.unpaid_leave_days;
-    const unpaid = dailyRate * deductibleDays;
+    // Approved leave within the entitlement is paid and counts as attendance.
+    // Absences and leave beyond the entitlement are unpaid.
+    // With no attendance recorded at all for the month, full attendance is
+    // assumed so a missing timesheet never zeroes out someone's salary.
+    const attendedDays =
+      att.recorded_days === 0 ? scheduledDays : att.worked_days + leave.paid_leave_days;
+    const payableDays = Math.max(0, Math.min(scheduledDays, attendedDays));
+    const earned = gross * (payableDays / scheduledDays);
+    const unpaid = gross - earned;
+
 
     const gosi =
       dto.gosi_deduction ?? (gross * Number(settings.default_gosi_percent)) / 100;
 
     const net =
-      gross + overtimeAmount + (dto.bonus ?? 0) - unpaid - gosi - (dto.other_deduction ?? 0);
+      earned + overtimeAmount + (dto.bonus ?? 0) - gosi - (dto.other_deduction ?? 0);
+
     if (net < 0) throw new BadRequestException('Deductions exceed the gross pay for this period');
 
     const saved = await this.repo.save(

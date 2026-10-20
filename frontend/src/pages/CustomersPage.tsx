@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useConfirm } from "../components/Dialog";
 import { customersService } from "../services/customers.service";
 import type { Customer, CustomerType } from "../types/customer";
@@ -7,6 +7,8 @@ import { CustomerModal } from "../components/CustomerModal";
 import { Pagination } from "../components/Pagination";
 import { useAuth } from "../hooks/useAuth";
 import { toLocalMobile } from "../lib/validators";
+import { useAutoRefresh, isBackgroundRefresh } from "../hooks/useAutoRefresh";
+import { RefreshButton } from "../components/RefreshButton";
 
 export function CustomersPage() {
   const { confirm, dialog } = useConfirm();
@@ -31,7 +33,7 @@ export function CustomersPage() {
   const [creating, setCreating] = useState(false);
 
   const load = async () => {
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setError(null);
     try {
       const data = await customersService.list({
@@ -53,10 +55,7 @@ export function CustomersPage() {
     }
   };
 
-  useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sort, order, page]);
+  const { refresh, refreshing } = useAutoRefresh(load, [sort, order, page]);
 
   /** Filters always restart at the first page. */
   const apply = () => {
@@ -94,11 +93,14 @@ export function CustomersPage() {
             Saudi-compliant customer register · {total} record{total === 1 ? "" : "s"}
           </p>
         </div>
-        {canEdit && (
-          <button className="btn-gold" onClick={() => setCreating(true)}>
-            + New customer
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          <RefreshButton onClick={refresh} busy={refreshing} />
+          {canEdit && (
+            <button className="btn-gold" onClick={() => setCreating(true)}>
+              + New customer
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="card p-4 flex flex-wrap gap-3 items-end">

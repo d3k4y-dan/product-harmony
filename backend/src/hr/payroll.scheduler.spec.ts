@@ -10,9 +10,16 @@ import type { PayrollRunLog, PayrollSettings, WorkCalendar } from './payroll-set
 
 type Row = Record<string, any>;
 
+/** TypeORM operators (IsNull(), Not(), …) arrive as objects, not plain values. */
+function isNullOperator(v: any) {
+  return !!v && typeof v === 'object' && v._type === 'isNull';
+}
+
 function repo(rows: Row[]) {
   const matches = (r: Row, where: Row = {}) =>
-    Object.entries(where).every(([k, v]) => r[k] === v);
+    Object.entries(where).every(([k, v]) =>
+      isNullOperator(v) ? r[k] === null || r[k] === undefined : r[k] === v,
+    );
   return {
     rows,
     create: (v: Row) => ({ ...v }),

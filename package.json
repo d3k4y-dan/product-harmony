@@ -8,6 +8,11 @@
     "typecheck": "cd frontend && npm run typecheck && cd ../backend && npm run typecheck",
     "dev": "cd frontend && npm run dev -- --host 0.0.0.0 --port 8080",
     "build": "cd frontend && npm run build",
-    "preview": "cd frontend && npm run preview"
+    "build:dev": "cd frontend && npm run build:dev",
+    "preview": "cd frontend && npm run preview",
+    "postinstall": "cd frontend && npm install --no-audit --no-fund",
+    "prebuild:dev": "cd frontend && (test -x node_modules/.bin/vite || npm install --no-audit --no-fund)",
+    "prebuild": "cd frontend && (test -x node_modules/.bin/vite || npm install --no-audit --no-fund)",
+    "predev": "cd frontend && (test -x node_modules/.bin/vite || npm install --no-audit --no-fund)"
   }
 }

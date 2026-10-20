@@ -1,4 +1,4 @@
-import { api, getToken } from './api';
+import { api } from './api';
 import type { Paginated } from '../types/product';
 import type {
   AttendanceDayState,
@@ -74,7 +74,7 @@ export const employeesService = {
   /** Optional passport-size photo. Returns an object URL, or null when unset. */
   async photoUrl(id: string): Promise<string | null> {
     const res = await fetch(`${api.defaults.baseURL}/employees/${id}/photo`, {
-      headers: { Authorization: `Bearer ${getToken() ?? ''}` },
+      credentials: 'include',
     });
     if (res.status === 204 || !res.ok) return null;
     const blob = await res.blob();
@@ -83,7 +83,7 @@ export const employeesService = {
   },
   async myPhotoUrl(): Promise<string | null> {
     const res = await fetch(`${api.defaults.baseURL}/employees/me/photo`, {
-      headers: { Authorization: `Bearer ${getToken() ?? ''}` },
+      credentials: 'include',
     });
     if (res.status === 204 || !res.ok) return null;
     const blob = await res.blob();
@@ -118,7 +118,7 @@ export const employeesService = {
   async openDocument(id: string, doc: EmployeeDocument) {
     const res = await fetch(
       `${api.defaults.baseURL}/employees/${id}/documents/${doc.id}/file`,
-      { headers: { Authorization: `Bearer ${getToken() ?? ''}` } },
+      { credentials: 'include' },
     );
     if (!res.ok) throw new Error('Could not download that document');
     const blob = await res.blob();
@@ -143,7 +143,13 @@ export const attendanceService = {
     return data;
   },
   /** Aggregated per-employee report for a date span. */
-  async report(params: { from: string; to: string; employee_id?: string }) {
+  async report(params: {
+    from: string;
+    to: string;
+    employee_id?: string;
+    page?: number;
+    limit?: number;
+  }) {
     const { data } = await api.get<AttendanceReport>('/attendance/report', { params });
     return data;
   },

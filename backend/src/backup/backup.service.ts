@@ -10,6 +10,7 @@ import { Readable } from 'stream';
 import { DbBackup } from './backup.entity';
 import { zipDirectories } from './zip.util';
 import { GoogleDriveService } from './gdrive.service';
+import { normalizePaging, pageResult } from '../common/pagination';
 
 interface Actor {
   id: string;
@@ -59,8 +60,15 @@ export class BackupService {
   /* Public API                                                          */
   /* ------------------------------------------------------------------ */
 
-  list(limit = 100) {
-    return this.repo.find({ order: { created_at: 'DESC' }, take: Math.min(limit, 500) });
+  /** Paged backup history, newest first. */
+  async list(page?: number | string, limit?: number | string) {
+    const { skip, take } = normalizePaging(page, limit);
+    const [rows, total] = await this.repo.findAndCount({
+      order: { created_at: 'DESC' },
+      skip,
+      take,
+    });
+    return pageResult(rows, total, page, limit);
   }
 
   async status() {

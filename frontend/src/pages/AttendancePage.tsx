@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useAutoRefresh, isBackgroundRefresh } from '../hooks/useAutoRefresh';
+import { RefreshButton } from '../components/RefreshButton';
 import { attendanceService, employeesService } from '../services/hr.service';
 import { Combobox } from '../components/Combobox';
 import { Pagination } from '../components/Pagination';
@@ -46,7 +48,7 @@ export function AttendancePage() {
   const [saving, setSaving] = useState(false);
 
   const load = async () => {
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setLoadError(null);
     try {
       const data = await attendanceService.list({
@@ -77,16 +79,16 @@ export function AttendancePage() {
       } catch (e) {
         notifyApiError(e, 'Could not load employees');
       }
-      await load();
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canManageUsers]);
 
-  useEffect(() => {
-    if (!canManageUsers) return;
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
+  const { refresh, refreshing } = useAutoRefresh(
+    async () => {
+      if (!canManageUsers) return;
+      await load();
+    },
+    [canManageUsers, page],
+  );
 
   if (!canManageUsers) {
     return (
@@ -171,7 +173,10 @@ export function AttendancePage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-serif text-2xl text-ink">Attendance</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-serif text-2xl text-ink">Attendance</h1>
+        <RefreshButton onClick={refresh} busy={refreshing} />
+      </div>
 
       {canEdit && (
         <form onSubmit={onSubmit} className="card p-4 sm:p-5 space-y-3" noValidate>

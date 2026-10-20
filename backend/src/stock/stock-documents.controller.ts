@@ -12,7 +12,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
+import { cloakText } from '../common/id-cipher';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -37,14 +38,14 @@ export class StockDocumentsController {
     private readonly audit: StageAuditService,
   ) {}
 
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Get(':id/documents')
   list(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.service.listForStock(id);
   }
 
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('admin', 'manager', 'warehouse', 'sales', 'employee')
   @Post(':id/documents')
@@ -121,7 +122,7 @@ export class StockDocumentsController {
     const doc = await this.service.findOne(docId);
     try {
       const stock = await this.stockService.findOne(doc.stock_id);
-      res.send(renderDocumentHtml(doc, stock as never));
+      res.send(cloakText(renderDocumentHtml(doc, stock as never)));
     } catch {
       res.status(404).send('Stock not found');
     }

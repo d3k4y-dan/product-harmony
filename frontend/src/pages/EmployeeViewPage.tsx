@@ -4,6 +4,8 @@ import { employeesService } from '../services/hr.service';
 import { toast } from '../lib/toast';
 import { notifyApiError } from '../services/api';
 import { usePermissions } from '../hooks/usePermissions';
+import { useAutoRefresh, isBackgroundRefresh } from '../hooks/useAutoRefresh';
+import { RefreshButton } from '../components/RefreshButton';
 import { toLocalMobile } from '../lib/validators';
 import type { ApiError } from '../services/api';
 import {
@@ -251,7 +253,7 @@ export function EmployeeViewPage() {
   const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setError(null);
     try {
       setData(await employeesService.overview(id));
@@ -262,10 +264,7 @@ export function EmployeeViewPage() {
     }
   };
 
-  useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  const { refresh, refreshing } = useAutoRefresh(load, [id]);
 
   useEffect(() => {
     let url: string | null = null;
@@ -306,9 +305,12 @@ export function EmployeeViewPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
         <h1 className="font-serif text-2xl text-ink">Employee profile</h1>
-        <Link to="/employees" className="btn-ghost text-sm">
-          ← Back to employees
-        </Link>
+        <div className="flex items-center gap-2">
+          <RefreshButton onClick={refresh} busy={refreshing} />
+          <Link to="/employees" className="btn-ghost text-sm">
+            ← Back to employees
+          </Link>
+        </div>
       </div>
 
       <header className="card overflow-hidden">

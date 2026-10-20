@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { useAutoRefresh, isBackgroundRefresh } from "../hooks/useAutoRefresh";
+import { RefreshButton } from "../components/RefreshButton";
 import { leaveService } from "../services/leave.service";
 import { Pagination } from "../components/Pagination";
 import { toast } from "../lib/toast";
@@ -37,7 +39,7 @@ export function LeavePage() {
   const [withdrawing, setWithdrawing] = useState<LeaveRequestRow | null>(null);
 
   const load = async () => {
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setLoadError(null);
     try {
       const [list, bal] = await Promise.all([
@@ -54,10 +56,7 @@ export function LeavePage() {
     }
   };
 
-  useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, page]);
+  const { refresh, refreshing } = useAutoRefresh(load, [statusFilter, page]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -208,9 +207,7 @@ export function LeavePage() {
             ))}
           </select>
         </div>
-        <button type="button" className="btn-ghost" onClick={() => void load()}>
-          Refresh
-        </button>
+        <RefreshButton onClick={refresh} busy={refreshing} />
       </div>
 
       {loadError && <div className="card border-red-200 p-4 text-sm text-red-600">{loadError}</div>}

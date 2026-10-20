@@ -9,7 +9,6 @@ import {
   type ReactNode,
 } from 'react';
 import { authService } from '../services/auth.service';
-import { getToken, setToken } from '../services/api';
 import { toast } from '../lib/toast';
 import type { AuthUser } from '../types/product';
 
@@ -37,20 +36,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const lastActivity = useRef(Date.now());
   const issuedAt = useRef(Date.now());
   const refreshing = useRef(false);
+  /** Bumped on sign-out so a refresh still in flight cannot revive the session. */
+  const generation = useRef(0);
 
   const clearSession = useCallback(() => {
-    authService.logout();
+    generation.current += 1;
+    void authService.logout().catch(() => undefined);
     setUser(null);
   }, []);
 
   // Restore the session on refresh. /auth/me returns the live account (role
   // included) so role-gated screens survive a page reload.
   useEffect(() => {
-    const token = getToken();
-    if (!token) {
-      setLoading(false);
-      return;
-    }
     authService
       .me()
       .then((u) => {
@@ -58,10 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         issuedAt.current = Date.now();
         lastActivity.current = Date.now();
       })
-      .catch(() => {
-        setToken(null);
-        setUser(null);
-      })
+      .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);
 
@@ -88,9 +82,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       if (age >= SESSION_MS - REFRESH_BEFORE_MS && !refreshing.current) {
         refreshing.current = true;
+        const gen = generation.current;
         authService
           .refresh()
           .then((u) => {
+            if (gen !== generation.current) return;
             setUser(u);
             issuedAt.current = Date.now();
           })

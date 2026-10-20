@@ -1,5 +1,5 @@
 import { Controller, Get, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -10,7 +10,7 @@ interface AuthedRequest {
 }
 
 @ApiTags('backups')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('admin', 'manager')
 @Controller('backups')
@@ -19,9 +19,8 @@ export class BackupController {
 
   @Get()
   @ApiOperation({ summary: 'Backup history (newest first)' })
-  list(@Query('limit') limit?: string) {
-    const n = Number(limit);
-    return this.service.list(Number.isFinite(n) ? n : 100);
+  list(@Query('page') page?: string, @Query('limit') limit?: string) {
+    return this.service.list(page, limit);
   }
 
   @Get('status')

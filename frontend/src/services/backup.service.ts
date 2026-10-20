@@ -1,9 +1,10 @@
 import { api } from './api';
 import type { BackupStatusInfo, DbBackup } from '../types/backup';
+import type { Paginated } from '../types/product';
 
 export const backupService = {
-  async list(limit = 100) {
-    const { data } = await api.get<DbBackup[]>('/backups', { params: { limit } });
+  async list(params: { page?: number; limit?: number } = {}) {
+    const { data } = await api.get<Paginated<DbBackup>>('/backups', { params });
     return data;
   },
   async status() {

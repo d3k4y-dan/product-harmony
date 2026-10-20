@@ -13,6 +13,8 @@ import type { Product } from "../types/product";
 import type { Vendor } from "../types/vendor";
 import { StockLifecyclePanel, StatusBadge } from "../components/StockLifecyclePanel";
 import { StockHistoryPanel } from "../components/StockHistoryPanel";
+import { useAutoRefresh, isBackgroundRefresh } from "../hooks/useAutoRefresh";
+import { RefreshButton } from "../components/RefreshButton";
 import { Combobox, type ComboOption } from "../components/Combobox";
 import { useConfirm } from "../components/Dialog";
 
@@ -78,8 +80,8 @@ export function StockPage() {
     return [...terms].map((t) => ({ value: t, label: t }));
   }, [items]);
 
-  const refresh = async () => {
-    setLoading(true);
+  const load = async () => {
+    setLoading(!isBackgroundRefresh());
     setError(null);
     try {
       const res = await stockService.list({
@@ -117,10 +119,7 @@ export function StockPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter, productFilter, search]);
 
-  useEffect(() => {
-    refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, productFilter, search, page]);
+  const { refresh, refreshing } = useAutoRefresh(load, [statusFilter, productFilter, search, page]);
 
   return (
     <div className="space-y-6">
@@ -132,11 +131,14 @@ export function StockPage() {
             document generation
           </p>
         </div>
-        {canCreate && (
-          <button className="btn-gold" onClick={() => setModalOpen(true)}>
-            + New stock order
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          <RefreshButton onClick={refresh} busy={refreshing} />
+          {canCreate && (
+            <button className="btn-gold" onClick={() => setModalOpen(true)}>
+              + New stock order
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="card p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -222,7 +224,7 @@ export function StockPage() {
                 items.map((s) => {
                   const p = productMap[s.product_id];
                   // Prefer backend-enriched values; fall back to client-side maps.
-                  const productCode = s.product_code ?? p?.productCode ?? s.product_id.slice(0, 8);
+                  const productCode = s.product_code ?? p?.productCode ?? '—';
                   const productDesc = s.product_description ?? p?.description ?? "";
                   const uom = s.qty_uom_code ?? (s.qty_uom_id ? uomMap[s.qty_uom_id] : "");
                   const buyCur =

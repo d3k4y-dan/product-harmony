@@ -5,6 +5,8 @@ interface Props {
   onPage: (page: number) => void;
   /** Word used in the summary line, e.g. "order" -> "12 orders". */
   noun?: string;
+  /** Irregular plural, e.g. "entry" -> "entries". */
+  plural?: string;
 }
 
 /**
@@ -12,7 +14,7 @@ interface Props {
  *
  * Stays out of the way when there is only a single page of rows.
  */
-export function Pagination({ page, limit, total, onPage, noun = 'record' }: Props) {
+export function Pagination({ page, limit, total, onPage, noun = 'record', plural }: Props) {
   const totalPages = Math.max(1, Math.ceil(total / Math.max(1, limit)));
   if (total === 0) return null;
   const first = (page - 1) * limit + 1;
@@ -21,8 +23,8 @@ export function Pagination({ page, limit, total, onPage, noun = 'record' }: Prop
   return (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-1">
       <div className="text-xs text-brown-500">
-        Showing {first}–{last} of {total} {total === 1 ? noun : `${noun}s`} · Page {page} of{' '}
-        {totalPages}
+        Showing {first}–{last} of {total} {total === 1 ? noun : plural ?? `${noun}s`} · Page {page}{' '}
+        of {totalPages}
       </div>
       <div className="flex gap-2">
         <button

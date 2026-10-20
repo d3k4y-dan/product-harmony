@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
+import { cloakText } from '../id-cipher';
 
 export interface ApiEnvelope<T> {
   success: true;
@@ -26,7 +27,7 @@ export class ResponseInterceptor<T> implements NestInterceptor<T, ApiEnvelope<T>
       map((data) => ({
         success: true,
         statusCode: res.statusCode,
-        path: req.url,
+        path: cloakText(req.url ?? ''),
         timestamp: new Date().toISOString(),
         data,
       })),

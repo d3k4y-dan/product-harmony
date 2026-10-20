@@ -1,4 +1,4 @@
-import { api, getToken } from './api';
+import { api } from './api';
 import type { StockAttachment, StockAttachmentStage } from '../types/stock';
 
 export const stockAttachmentsService = {
@@ -43,6 +43,7 @@ export const stockAttachmentsService = {
     URL.revokeObjectURL(url);
   },
   hasToken() {
-    return Boolean(getToken());
+    // Session lives in an httpOnly cookie; the server decides.
+    return true;
   },
 };

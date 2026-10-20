@@ -1,4 +1,4 @@
-import { api, getToken } from './api';
+import { api } from './api';
 import type {
   Customer,
   CustomerDocType,
@@ -61,9 +61,8 @@ export const customersService = {
     return data;
   },
   downloadUrl(customerId: string, docId: string) {
-    const token = getToken();
     const base = api.defaults.baseURL;
-    return { url: `${base}/customers/${customerId}/documents/${docId}/download`, token };
+    return { url: `${base}/customers/${customerId}/documents/${docId}/download` };
   },
   async removeDoc(customerId: string, docId: string) {
     const { data } = await api.delete<{ id: string; deleted: boolean }>(

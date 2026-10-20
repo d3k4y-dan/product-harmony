@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { productsService } from '../services/products.service';
 import { stockService } from '../services/stock.service';
 import { salesService } from '../services/sales.service';
@@ -11,6 +11,9 @@ import type { Stock } from '../types/stock';
 import type { SalesOrder } from '../types/sales';
 import type { ProductHistoryEntry } from '../types/stock';
 import { UserName } from '../components/UserName';
+import { Pagination } from '../components/Pagination';
+import { useAutoRefresh, isBackgroundRefresh } from '../hooks/useAutoRefresh';
+import { RefreshButton } from '../components/RefreshButton';
 
 type TabKey = 'product' | 'stock' | 'sales';
 
@@ -153,12 +156,24 @@ function HistoryBody({
   error,
   labelForId,
   emptyLabel,
+  page,
+  limit,
+  total,
+  onPage,
+  refresh,
+  refreshing,
 }: {
   entries: AnyEntry[];
   loading: boolean;
   error: string | null;
   labelForId: Record<string, string>;
   emptyLabel: string;
+  page: number;
+  limit: number;
+  total: number;
+  onPage: (p: number) => void;
+  refresh: () => void;
+  refreshing: boolean;
 }) {
   const [actionFilter, setActionFilter] = useState('');
   const [userFilter, setUserFilter] = useState('');
@@ -200,6 +215,10 @@ function HistoryBody({
 
   return (
     <>
+      <div className="flex justify-end">
+        <RefreshButton onClick={refresh} busy={refreshing} />
+      </div>
+
       <div className="card p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className="label">Filter by action</label>
@@ -300,6 +319,8 @@ function HistoryBody({
           </table>
         </div>
       </div>
+
+      <Pagination page={page} limit={limit} total={total} onPage={onPage} noun="entry" plural="entries" />
     </>
   );
 }
@@ -309,6 +330,9 @@ function ProductHistoryTab() {
   const [products, setProducts] = useState<Product[]>([]);
   const [selected, setSelected] = useState('');
   const [entries, setEntries] = useState<ProductHistoryEntry[]>([]);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -345,16 +369,26 @@ function ProductHistoryTab() {
     };
   }, [query]);
 
-  useEffect(() => {
+  // A different record always restarts at page one.
+  useEffect(() => setPage(1), [selected]);
+
+  const loadEntries = useCallback(async () => {
     if (!selected) return;
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setError(null);
-    productsService
-      .history(selected)
-      .then(setEntries)
-      .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load history'))
-      .finally(() => setLoading(false));
-  }, [selected]);
+    try {
+      const r = await productsService.history(selected, { page });
+      setEntries(r.items);
+      setTotal(r.total);
+      setLimit(r.limit);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load history');
+    } finally {
+      setLoading(false);
+    }
+  }, [selected, page]);
+
+  const { refresh, refreshing } = useAutoRefresh(loadEntries, [selected, page]);
 
   const product = products.find((p) => p.id === selected);
 
@@ -398,6 +432,12 @@ function ProductHistoryTab() {
         error={error}
         labelForId={labelForId}
         emptyLabel="No history entries match these filters."
+        page={page}
+        limit={limit}
+        total={total}
+        onPage={setPage}
+        refresh={refresh}
+        refreshing={refreshing}
       />
     </div>
   );
@@ -408,6 +448,9 @@ function StockHistoryTab() {
   const [items, setItems] = useState<Stock[]>([]);
   const [selected, setSelected] = useState('');
   const [entries, setEntries] = useState<StockHistoryEntry[]>([]);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -442,16 +485,25 @@ function StockHistoryTab() {
     };
   }, [query]);
 
-  useEffect(() => {
+  useEffect(() => setPage(1), [selected]);
+
+  const loadEntries = useCallback(async () => {
     if (!selected) return;
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setError(null);
-    stockHistoryService
-      .list(selected)
-      .then(setEntries)
-      .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load history'))
-      .finally(() => setLoading(false));
-  }, [selected]);
+    try {
+      const r = await stockHistoryService.list(selected, { page });
+      setEntries(r.items);
+      setTotal(r.total);
+      setLimit(r.limit);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load history');
+    } finally {
+      setLoading(false);
+    }
+  }, [selected, page]);
+
+  const { refresh, refreshing } = useAutoRefresh(loadEntries, [selected, page]);
 
   const options: ComboOption[] = useMemo(
     () =>
@@ -498,6 +550,12 @@ function StockHistoryTab() {
         error={error}
         labelForId={labelForId}
         emptyLabel="No history entries match these filters."
+        page={page}
+        limit={limit}
+        total={total}
+        onPage={setPage}
+        refresh={refresh}
+        refreshing={refreshing}
       />
     </div>
   );
@@ -508,6 +566,9 @@ function SalesHistoryTab() {
   const [orders, setOrders] = useState<SalesOrder[]>([]);
   const [selected, setSelected] = useState('');
   const [entries, setEntries] = useState<SalesHistoryEntry[]>([]);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -524,11 +585,11 @@ function SalesHistoryTab() {
     setSearching(true);
     const t = setTimeout(() => {
       salesService
-        .list({ search: query || undefined })
-        .then((rows) => {
+        .list({ search: query || undefined, limit: 50 })
+        .then((r) => {
           if (cancelled) return;
-          setOrders(rows);
-          setSelected((cur) => cur || (rows.length > 0 ? rows[0].id : ''));
+          setOrders(r.items);
+          setSelected((cur) => cur || (r.items.length > 0 ? r.items[0].id : ''));
         })
         .catch(() => undefined)
         .finally(() => {
@@ -541,16 +602,25 @@ function SalesHistoryTab() {
     };
   }, [query]);
 
-  useEffect(() => {
+  useEffect(() => setPage(1), [selected]);
+
+  const loadEntries = useCallback(async () => {
     if (!selected) return;
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setError(null);
-    salesHistoryService
-      .list(selected)
-      .then(setEntries)
-      .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load history'))
-      .finally(() => setLoading(false));
-  }, [selected]);
+    try {
+      const r = await salesHistoryService.list(selected, { page });
+      setEntries(r.items);
+      setTotal(r.total);
+      setLimit(r.limit);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load history');
+    } finally {
+      setLoading(false);
+    }
+  }, [selected, page]);
+
+  const { refresh, refreshing } = useAutoRefresh(loadEntries, [selected, page]);
 
   const options: ComboOption[] = useMemo(
     () =>
@@ -594,6 +664,12 @@ function SalesHistoryTab() {
         error={error}
         labelForId={labelForId}
         emptyLabel="No history entries match these filters."
+        page={page}
+        limit={limit}
+        total={total}
+        onPage={setPage}
+        refresh={refresh}
+        refreshing={refreshing}
       />
     </div>
   );

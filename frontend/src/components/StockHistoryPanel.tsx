@@ -5,6 +5,7 @@ import { stockHistoryService, type StockHistoryEntry } from '../services/stockHi
 import { stockAttachmentsService } from '../services/stockAttachments.service';
 import { Combobox } from './Combobox';
 import { UserName } from './UserName';
+import { Pagination } from './Pagination';
 
 interface Props {
   stock: Stock;
@@ -32,20 +33,29 @@ const ACTION_TONE: Record<StockHistoryEntry['action'], string> = {
 export function StockHistoryPanel({ stock, onClose }: Props) {
   const [entries, setEntries] = useState<StockHistoryEntry[]>([]);
   const [attachments, setAttachments] = useState<StockAttachment[]>([]);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [actionFilter, setActionFilter] = useState('');
   const [userFilter, setUserFilter] = useState('');
 
   useEffect(() => {
-    Promise.all([stockHistoryService.list(stock.id), stockAttachmentsService.list(stock.id)])
+    setLoading(true);
+    Promise.all([
+      stockHistoryService.list(stock.id, { page }),
+      stockAttachmentsService.list(stock.id),
+    ])
       .then(([h, a]) => {
-        setEntries(h);
+        setEntries(h.items);
+        setTotal(h.total);
+        setLimit(h.limit);
         setAttachments(a);
       })
       .catch((e) => setErr(e instanceof Error ? e.message : 'Failed to load history'))
       .finally(() => setLoading(false));
-  }, [stock.id]);
+  }, [stock.id, page]);
 
   const actionOptions = useMemo(
     () =>
@@ -93,7 +103,7 @@ export function StockHistoryPanel({ stock, onClose }: Props) {
           <div>
             <h3 className="text-xl text-ink">Stock history</h3>
             <p className="text-xs text-brown-500 mt-1">
-              {stock.product_code ?? stock.product_id.slice(0, 8)}
+              {stock.product_code ?? '—'}
               {stock.batch_no ? ` · batch ${stock.batch_no}` : ''} ·{' '}
               <span className="text-ink">
                 Total buying value {formatMoney(totalBuyingValue, buyCur)}
@@ -163,6 +173,16 @@ export function StockHistoryPanel({ stock, onClose }: Props) {
             </li>
           ))}
         </ol>
+
+        <Pagination
+          page={page}
+          limit={limit}
+          total={total}
+          onPage={setPage}
+          noun="entry"
+          plural="entries"
+        />
+
 
         <div>
           <div className="label">Attached documents</div>

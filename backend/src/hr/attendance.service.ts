@@ -257,7 +257,14 @@ export class AttendanceService {
    * Aggregated attendance report for a date span — one row per employee.
    * Read-only; available to admin, manager and supervisor.
    */
-  async report(params: { from?: string; to?: string; employee_id?: string; department_id?: string }) {
+  async report(params: {
+    from?: string;
+    to?: string;
+    employee_id?: string;
+    department_id?: string;
+    page?: number | string;
+    limit?: number | string;
+  }) {
     const from = params.from ?? new Date().toISOString().slice(0, 8) + '01';
     const to = params.to ?? new Date().toISOString().slice(0, 10);
     if (Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to)))
@@ -350,10 +357,16 @@ export class AttendanceService {
     const totalWorked = sum((i) => i.days_worked);
     const totalHours = sum((i) => Number(i.total_hours));
 
+    // The summary always covers the whole filtered span; only the rows are paged.
+    const paged = paginateArray(items, params.page, params.limit);
+
     return {
       from,
       to,
-      items,
+      items: paged.items,
+      total: paged.total,
+      page: paged.page,
+      limit: paged.limit,
       summary: {
         from,
         to,
@@ -463,9 +476,11 @@ export class AttendanceService {
     return {
       from,
       to,
+      recorded_days: rows.length,
       worked_days: rows.filter((r) => !NON_WORKING.includes(r.status)).length,
       absent_days: rows.filter((r) => r.status === 'absent').length,
       overtime_hours: rows.reduce((s, r) => s + Number(r.overtime_hours), 0),
     };
+
   }
 }

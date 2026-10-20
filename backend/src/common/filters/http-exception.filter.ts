@@ -9,6 +9,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
+import { cloakText } from '../id-cipher';
 
 
 /**
@@ -61,9 +62,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
       res.status(status).json({
         success: false,
         statusCode: status,
-        path: req.url,
+        path: cloakText(req.url ?? ''),
         timestamp: new Date().toISOString(),
-        error: { code: dbError.code, message: dbError.message },
+        error: { code: dbError.code, message: cloakText(dbError.message) },
       });
       return;
     }
@@ -122,9 +123,15 @@ export class HttpExceptionFilter implements ExceptionFilter {
     res.status(status).json({
       success: false,
       statusCode: status,
-      path: req.url,
+      path: cloakText(req.url ?? ''),
       timestamp: new Date().toISOString(),
-      error: { code, message, ...(details ? { details } : {}) },
+      error: {
+        code,
+        message: cloakText(message),
+        ...(details
+          ? { details: details.map((d) => ({ ...d, message: cloakText(d.message) })) }
+          : {}),
+      },
     });
   }
 }

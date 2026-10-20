@@ -4,6 +4,8 @@ import { employeesService } from '../services/hr.service';
 import { Pagination } from '../components/Pagination';
 import { masterDataService } from '../services/masterData.service';
 import { usePermissions } from '../hooks/usePermissions';
+import { useAutoRefresh, isBackgroundRefresh } from '../hooks/useAutoRefresh';
+import { RefreshButton } from '../components/RefreshButton';
 import { useAuth } from '../hooks/useAuth';
 import { toast } from '../lib/toast';
 import { EMAIL_RE, HELP, KSA, isKsaMobileLocal, MOBILE_HELP, toLocalMobile } from '../lib/validators';
@@ -205,7 +207,7 @@ export function EmployeesPage() {
 
 
   const load = async () => {
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setLoadError(null);
     try {
       const res = await employeesService.list({
@@ -252,11 +254,7 @@ export function EmployeesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canManageUsers]);
 
-  useEffect(() => {
-    if (!canManageUsers) return;
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
+  const { refresh, refreshing } = useAutoRefresh(load, [page], { enabled: canManageUsers });
 
   const totals = useMemo(
     () => ({
@@ -530,11 +528,14 @@ export function EmployeesPage() {
             {totals.total} total · {totals.active} active
           </p>
         </div>
-        {canEdit && (
-          <button className="btn-primary" onClick={openCreate}>
-            New employee
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          <RefreshButton onClick={refresh} busy={refreshing} />
+          {canEdit && (
+            <button className="btn-primary" onClick={openCreate}>
+              New employee
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="card p-4 grid gap-3 sm:grid-cols-[1fr_200px_auto]">

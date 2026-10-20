@@ -5,6 +5,8 @@ import { STOCK_STATUS_LABEL, formatMoney } from '../types/stock';
 import type { StockStatus } from '../types/stock';
 import { BarChart, CHART_COLORS, ChartCard, DonutChart, HBarChart, LineChart } from '../components/Charts';
 import { usePermissions } from '../hooks/usePermissions';
+import { useAutoRefresh, isBackgroundRefresh } from '../hooks/useAutoRefresh';
+import { RefreshButton } from '../components/RefreshButton';
 
 const PERIODS = [7, 30, 90, 365];
 
@@ -40,22 +42,20 @@ export function DashboardPage() {
     if (!tabs.includes(tab)) setTab(tabs[0] ?? 'inventory');
   }, [tabs, tab]);
 
-  useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    dashboardService
-      .overview(days)
-      .then((d) => {
-        if (!alive) return;
-        setData(d);
-        setError(null);
-      })
-      .catch((e) => alive && setError(e instanceof Error ? e.message : 'Failed to load dashboard'))
-      .finally(() => alive && setLoading(false));
-    return () => {
-      alive = false;
-    };
-  }, [days]);
+  const load = async () => {
+    setLoading(!isBackgroundRefresh());
+    try {
+      const d = await dashboardService.overview(days);
+      setData(d);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load dashboard');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const { refresh, refreshing } = useAutoRefresh(load, [days]);
 
   const currencies = useMemo(() => {
     const set = new Set<string>();
@@ -108,6 +108,7 @@ export function DashboardPage() {
               </button>
             ))}
           </div>
+          <RefreshButton onClick={refresh} busy={refreshing} />
         </div>
       </div>
 

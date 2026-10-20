@@ -15,7 +15,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { promises as fs } from 'fs';
@@ -23,6 +23,7 @@ import { createReadStream } from 'fs';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
 import type { Response } from 'express';
+import { cloakText } from '../common/id-cipher';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -45,7 +46,7 @@ const ALLOWED_MIME = new Set([
 const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB ?? 10);
 
 @ApiTags('vendors')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('vendors')
 export class VendorsController {
@@ -163,7 +164,7 @@ export class VendorsController {
     res.setHeader('Content-Type', doc.mime_type);
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="${encodeURIComponent(doc.file_name)}"`,
+      `attachment; filename="${encodeURIComponent(cloakText(doc.file_name))}"`,
     );
     createReadStream(doc.storage_path).pipe(res);
   }

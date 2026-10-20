@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useAutoRefresh, isBackgroundRefresh } from '../hooks/useAutoRefresh';
+import { RefreshButton } from '../components/RefreshButton';
 import { attendanceService } from '../services/hr.service';
 import { toast } from '../lib/toast';
 import { notifyApiError, type ApiError } from '../services/api';
 import type { AttendanceRequestRow } from '../types/hr';
+import { Pagination } from '../components/Pagination';
 
 const prettyDate = (d: string) =>
   new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', {
@@ -33,16 +36,22 @@ const STATUS_TONE: Record<string, string> = {
 export function AttendanceApprovalsPage() {
   const [status, setStatus] = useState<'pending' | 'approved' | 'rejected' | 'all'>('pending');
   const [rows, setRows] = useState<AttendanceRequestRow[]>([]);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
 
   const load = async () => {
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setLoadError(null);
     try {
-      setRows(await attendanceService.listRequests(status));
+      const res = await attendanceService.listRequests(status, { page });
+      setRows(res.items);
+      setTotal(res.total);
+      setLimit(res.limit);
     } catch (e) {
       setLoadError((e as ApiError).userMessage ?? 'Could not load attendance requests');
     } finally {
@@ -50,10 +59,7 @@ export function AttendanceApprovalsPage() {
     }
   };
 
-  useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status]);
+  const { refresh, refreshing } = useAutoRefresh(load, [status, page]);
 
   const decide = async (row: AttendanceRequestRow, action: 'approve' | 'reject') => {
     setBusyId(row.id);
@@ -82,18 +88,24 @@ export function AttendanceApprovalsPage() {
             attendance record only changes once you approve it.
           </p>
         </div>
-        <div>
-          <label className="label">Show</label>
-          <select
+        <div className="flex items-end gap-2">
+          <div>
+            <label className="label">Show</label>
+            <select
             className="input"
             value={status}
-            onChange={(e) => setStatus(e.target.value as typeof status)}
+            onChange={(e) => {
+              setStatus(e.target.value as typeof status);
+              setPage(1);
+            }}
           >
             <option value="pending">Waiting for approval</option>
             <option value="approved">Approved</option>
             <option value="rejected">Declined</option>
             <option value="all">All</option>
-          </select>
+            </select>
+          </div>
+          <RefreshButton onClick={refresh} busy={refreshing} />
         </div>
       </div>
 
@@ -184,6 +196,8 @@ export function AttendanceApprovalsPage() {
           ))}
         </div>
       )}
+
+      <Pagination page={page} limit={limit} total={total} onPage={setPage} noun="request" />
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { UsersService } from '../users/users.service';
 import { LoginDto } from './dto/login.dto';
 import type { RoleCode } from '../master-data/role.entity';
 import { BOOTSTRAP_ADMIN_EMAIL } from '../users/bootstrap';
+import { encodeId } from '../common/id-cipher';
+import { newSessionId } from './session';
 
 
 @Injectable()
@@ -34,7 +36,10 @@ export class AuthService {
 
   private sign(user: { id: string; email: string; name: string; role?: { code: RoleCode } | null }) {
     return this.jwt.sign({
-      sub: user.id,
+      // Fresh session id on every issue: login and refresh always rotate.
+      jti: newSessionId(),
+      // Tokens carry the public ref, never the raw database id.
+      sub: encodeId(user.id),
       email: user.email,
       name: user.name,
       role: (user.role?.code ?? null) as RoleCode | null,

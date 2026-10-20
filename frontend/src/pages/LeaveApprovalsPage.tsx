@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { useAutoRefresh, isBackgroundRefresh } from "../hooks/useAutoRefresh";
+import { RefreshButton } from "../components/RefreshButton";
 import { leaveService } from "../services/leave.service";
 import { Pagination } from "../components/Pagination";
 import { usePermissions } from "../hooks/usePermissions";
@@ -34,7 +36,7 @@ export function LeaveApprovalsPage() {
   const limit = 20;
 
   const load = async () => {
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setLoadError(null);
     try {
       if (tab === "requests") {
@@ -51,10 +53,7 @@ export function LeaveApprovalsPage() {
     }
   };
 
-  useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, statusFilter, date, page]);
+  const { refresh, refreshing } = useAutoRefresh(load, [tab, statusFilter, date, page]);
 
   useEffect(() => {
     setPage(1);
@@ -85,13 +84,16 @@ export function LeaveApprovalsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-serif text-2xl text-ink">Leave approvals</h1>
-        <p className="text-sm text-brown-500">
-          {tab === "requests"
-            ? `${rows.length} request${rows.length === 1 ? "" : "s"} · ${pending} awaiting a decision`
-            : `${onLeave.length} employee${onLeave.length === 1 ? "" : "s"} on leave on ${date}`}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-serif text-2xl text-ink">Leave approvals</h1>
+          <p className="text-sm text-brown-500">
+            {tab === "requests"
+              ? `${rows.length} request${rows.length === 1 ? "" : "s"} · ${pending} awaiting a decision`
+              : `${onLeave.length} employee${onLeave.length === 1 ? "" : "s"} on leave on ${date}`}
+          </p>
+        </div>
+        <RefreshButton onClick={refresh} busy={refreshing} />
       </div>
 
       <div className="flex gap-1 border-b border-brown-100">

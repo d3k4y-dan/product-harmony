@@ -207,9 +207,9 @@ export function CustomerModal({ customer, canEdit, onClose, onSaved }: Props) {
 
   const handleDownload = async (doc: DocRow) => {
     if (!customer) return;
-    const { url, token } = customersService.downloadUrl(customer.id, doc.id);
+    const { url } = customersService.downloadUrl(customer.id, doc.id);
     const res = await fetch(url, {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      credentials: 'include',
     });
     if (!res.ok) return;
     const blob = await res.blob();

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { productsService } from '../services/products.service';
 import type { Paginated, Product, ProductInput } from '../types/product';
+import { useAutoRefresh } from './useAutoRefresh';
 
 export function useProducts(initialSearch = '') {
   const [search, setSearch] = useState(initialSearch);
@@ -10,7 +11,7 @@ export function useProducts(initialSearch = '') {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -23,22 +24,19 @@ export function useProducts(initialSearch = '') {
     }
   }, [search, page, limit]);
 
-  useEffect(() => {
-    const id = setTimeout(refresh, 250);
-    return () => clearTimeout(id);
-  }, [refresh]);
+  const { refresh, refreshing } = useAutoRefresh(load, [search, page, limit]);
 
   const create = async (input: ProductInput) => {
     await productsService.create(input);
-    await refresh();
+    await load();
   };
   const update = async (id: string, input: Partial<ProductInput>) => {
     await productsService.update(id, input);
-    await refresh();
+    await load();
   };
   const remove = async (id: string) => {
     await productsService.remove(id);
-    await refresh();
+    await load();
   };
 
   return {
@@ -50,6 +48,7 @@ export function useProducts(initialSearch = '') {
     page,
     setPage,
     refresh,
+    refreshing,
     create,
     update,
     remove,

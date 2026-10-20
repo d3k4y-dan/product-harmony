@@ -162,9 +162,9 @@ export function VendorModal({ vendor, canEdit, onClose, onSaved }: Props) {
 
   const handleDownload = async (doc: DocRow) => {
     if (!vendor) return;
-    const { url, token } = vendorsService.downloadUrl(vendor.id, doc.id);
+    const { url } = vendorsService.downloadUrl(vendor.id, doc.id);
     const res = await fetch(url, {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      credentials: 'include',
     });
     if (!res.ok) return;
     const blob = await res.blob();

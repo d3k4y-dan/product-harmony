@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useConfirm } from '../components/Dialog';
+import { useAutoRefresh, isBackgroundRefresh } from '../hooks/useAutoRefresh';
+import { RefreshButton } from '../components/RefreshButton';
 import { payrollSettingsService } from '../services/leave.service';
 import { toast } from '../lib/toast';
 import { notifyApiError, type ApiError } from '../services/api';
@@ -56,7 +58,7 @@ export function PayrollSettingsPage() {
   const [notes, setNotes] = useState('');
 
   const load = async () => {
-    setLoading(true);
+    setLoading(!isBackgroundRefresh());
     setLoadError(null);
     try {
       const [s, c, l] = await Promise.all([
@@ -75,9 +77,7 @@ export function PayrollSettingsPage() {
     }
   };
 
-  useEffect(() => {
-    void load();
-  }, []);
+  const { refresh, refreshing } = useAutoRefresh(load, []);
 
   // Keep the working-days field in step with an existing calendar entry.
   useEffect(() => {
@@ -211,9 +211,12 @@ export function PayrollSettingsPage() {
               : 'The scheduler has not run yet'}
           </p>
         </div>
-        <button className="btn-ghost" disabled={running} onClick={() => void runNow()}>
-          {running ? 'Running…' : 'Run payroll now'}
-        </button>
+        <div className="flex items-center gap-2">
+          <RefreshButton onClick={refresh} busy={refreshing} />
+          <button className="btn-ghost" disabled={running} onClick={() => void runNow()}>
+            {running ? 'Running…' : 'Run payroll now'}
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">

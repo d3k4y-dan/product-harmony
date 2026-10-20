@@ -15,13 +15,14 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { promises as fs, createReadStream } from 'fs';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
 import type { Response } from 'express';
+import { cloakText } from '../common/id-cipher';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -48,7 +49,7 @@ const ALLOWED_MIME = new Set([
 ]);
 
 @ApiTags('employees')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('admin', 'manager')
 @Controller('employees')
@@ -239,7 +240,7 @@ export class EmployeesController {
   ) {
     const doc = await this.service.findDocument(id, docId);
     res.setHeader('Content-Type', doc.mime_type);
-    res.setHeader('Content-Disposition', `inline; filename="${doc.file_name}"`);
+    res.setHeader('Content-Disposition', `inline; filename="${cloakText(doc.file_name)}"`);
     createReadStream(doc.storage_path).pipe(res);
   }
 

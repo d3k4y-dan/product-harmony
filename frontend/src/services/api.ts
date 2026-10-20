@@ -22,22 +22,31 @@ export const API_BASE_URL = resolveBaseUrl();
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
+  // Session lives in an httpOnly cookie set by the backend; send it on every call.
+  withCredentials: true,
 });
 
-const TOKEN_KEY = 'pm_token';
-
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+/**
+ * CSRF double-submit token. Kept in memory (never localStorage); refreshed from
+ * login/refresh bodies or the X-CSRF-Token header, falling back to the pm_csrf
+ * cookie when the API is same-origin.
+ */
+let csrfToken: string | null = null;
+export function setCsrfToken(t: string | null) {
+  csrfToken = t;
 }
-
-export function setToken(token: string | null) {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+function readCsrf(): string | null {
+  if (csrfToken) return csrfToken;
+  const m = typeof document !== 'undefined' ? document.cookie.match(/(?:^|;\s*)pm_csrf=([^;]+)/) : null;
+  return m ? decodeURIComponent(m[1]) : null;
 }
 
 api.interceptors.request.use((config) => {
-  const token = getToken();
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  const method = (config.method ?? 'get').toUpperCase();
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const t = readCsrf();
+    if (t) config.headers.set('X-CSRF-Token', t);
+  }
   return config;
 });
 
@@ -91,6 +100,10 @@ function parseError(err: AxiosError): {
 // Unwrap envelope: { success, data, ... } -> data
 api.interceptors.response.use(
   (res) => {
+    const headerToken = res.headers?.['x-csrf-token'];
+    if (typeof headerToken === 'string' && headerToken) csrfToken = headerToken;
+    const inner = (res.data as { data?: { csrf_token?: string } } | undefined)?.data;
+    if (inner && typeof inner === 'object' && typeof inner.csrf_token === 'string') csrfToken = inner.csrf_token;
     if (res.data && typeof res.data === 'object' && 'data' in res.data) {
       res.data = (res.data as { data: unknown }).data;
     }
@@ -117,7 +130,6 @@ api.interceptors.response.use(
     };
 
     if (status === 401) {
-      setToken(null);
       // Session handling (refresh / redirect) is owned by the auth layer;
       // background probes stay silent so the user never sees a stray alert.
       const isProbe = url.endsWith('/auth/me') || url.endsWith('/auth/refresh');
