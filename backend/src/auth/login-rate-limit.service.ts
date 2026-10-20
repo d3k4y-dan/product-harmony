@@ -18,7 +18,7 @@ for i = 1, #KEYS do
       redis.call('PEXPIRE', KEYS[i], ARGV[1])
       ttl = tonumber(ARGV[1])
     end
-    retry = math.max(retry, ttl)
+    retry = math.max(retry, math.max(1, ttl))
   end
 end
 if retry > 0 then return retry end
